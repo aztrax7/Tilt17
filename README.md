@@ -6,11 +6,11 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Tilt17 showing a procedural 75% keyboard in perspective](docs/simulator.png)
 
-## Phase 1 · Interactive model
+## Phase 2 · Mathematical simulator
 
 This version generates a compact ANSI keyboard with 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
 
-**The keyboard stays level.** Moving the camera has no effect on the keyboard's physical orientation. Performance Lab and Analytics open descriptions of planned features. This version records no observations or user data and makes no performance claims.
+The simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab and Analytics describe planned features. The model uses simulated angles and collects no input observations.
 
 ## Run
 
@@ -32,9 +32,9 @@ npm.cmd run dev
 
 ## Try the simulator
 
-1. Drag the model to inspect the case and keycap profiles. Right-drag to pan, or select **Pan** and drag. Use the wheel or the zoom slider for a close look.
-2. Choose **Top**, then **Orthographic**. Compare the spacing of F and J against the grid. Each grid interval represents one 19.05 mm key unit.
-3. Choose **Front** to see the row heights. Switch to **Free** to return to the initial viewing direction. **Fit to view** recenters the keyboard and restores 100% zoom while keeping the current viewing direction.
+1. Choose **Camera → Left → Orthographic**. Open **Overlays** and enable **Elevations**, **Projected footprint** and **Angle arcs**. On narrow screens use the layers icon next to the expand button.
+2. In **Geometry**, compare **Flat** and **17° Experiment**. Drag the pitch slider from 0° to 30°. The front edge stays on the desk as the rear rises. Type values to 0.1° precision and press Enter. Yaw accepts −90° through 90° and roll accepts −15° through 15°. Values outside these software ranges snap to the nearest limit on commit. Clearing a field restores the last valid value.
+3. Set roll to 10°. Compare the front edge midpoint height and the clearance lift. Open **Mathematical analysis** to inspect the matrix, surface normal and transformed reference points. Turn on **Reference points** to label the selected point. Choose **Camera → Free** to restore the initial view direction. Drag to orbit, right-drag to pan and use the wheel to zoom. **Fit to view** recenters at 100% zoom.
 4. On a touchscreen, drag with one finger for the selected tool. The controls also support two-finger pan and pinch. Use **Controls** in the header to review shortcuts.
 
 | Key | Action |
@@ -45,15 +45,26 @@ npm.cmd run dev
 | F | Expand or restore the viewport |
 | Escape | Close a dialog or leave the expanded view |
 
-![Top view in orthographic projection](docs/orthographic.png)
+![17° pitch in side view with height measurements](docs/side.png)
 
 ## Geometry and rendering
 
-The world uses a right-handed basis. X increases to the player's right, Y increases upward and Z increases toward the player. The origin sits at the center of the underside. A world unit represents a millimeter. The 16.25 by 6.5 key-unit envelope includes gaps, with another 6.5 mm around each edge. The case measures approximately 322.56 × 136.83 × 15 mm, excluding the keys.
+The world uses a right-handed basis. X increases to the player's right, Y increases upward and Z increases toward the player. The fixed desk origin coincides with the underside center at rest. A world unit represents a millimeter. The 16.25 by 6.5 key-unit envelope includes gaps, with another 6.5 mm around each edge. The case measures approximately 322.56 × 136.83 × 15 mm, excluding the keys.
+
+### From the angles to a point on the desk
+
+For column vectors, the rotation is **R = Ry(yaw) Rz(roll) Rx(pitch)**. Three.js uses Euler order `YZX` to build this quaternion. The rightmost operation acts first. Positive pitch lifts the rear, positive roll lifts the right side, and positive yaw turns the right edge toward the rear. The renderer receives the same 4 × 4 matrix used to transform every reference point. The analysis panel reads its rotation block row by row. The unit surface normal is R times the upward vector (0, 1, 0).
+
+1. For point **p**, subtract the front midpoint **f** = (0, 0, depth / 2), rotate around X and add **f** back. Every point on the front edge stays fixed during isolated pitch.
+2. Roll around the world Z axis and then yaw around the world Y axis, both through the desk origin.
+3. Transform the four corners of the rectangular underside. Add **max(0, −minimum corner Y)** to every height. A linear function on a rectangle reaches its minimum at a corner. This conservative envelope covers the rounded case, and its upward normal has positive Y throughout the control ranges. The clearance adjustment changes world positions while preserving orientation.
+4. Subtract the transformed front midpoint from the transformed rear midpoint. The Y component gives the rise. The length of the XZ components gives the projected centerline depth, which differs from the full desk-aligned bounding box.
+
+For pitch alone, the centerline forms a right triangle. At 17°, a depth of 136.825 mm gives **136.825 sin(17°) ≈ 40.00 mm** rise and **136.825 cos(17°) ≈ 130.85 mm** horizontal depth. These dimensions describe the virtual case. They carry no claim about performance.
 
 **Switch positions.** The row builder advances a cursor in key units. For a key starting at position `c` with width `w`, its center is `x = (c + w/2) × 19.05` mm. The cursor then advances by `w`. Numeric entries insert gaps. F and J are three units apart, giving a center distance of 57.15 mm. Row offsets reserve space above the number row and around the arrows.
 
-**Solids.** Each cap is a stack of rounded rectangle outlines. Adjacent rings share the same number of vertices. Each pair of corresponding edges becomes two triangles. Inset, height and radius control the taper and bevel. The renderer combines the cap geometry and maps each legend to a separate cell in one canvas texture. This allows the keycaps to draw in a single call. The dial and status light are visual elements only. The contact shadow is a blurred desk-space footprint for the level case.
+**Solids.** Each cap is a stack of rounded rectangle outlines. Adjacent rings share the same number of vertices. Each pair of corresponding edges becomes two triangles. Inset, height and radius control the taper and bevel. The renderer combines the cap geometry and maps each legend to a separate cell in one canvas texture. This allows the keycaps to draw in a single call. The dial and status light are visual elements only. The approximate shadow follows the projected base and fades as the center rises.
 
 **Projection.** With a vertical field of view of 26° and visible height `H` at the orbit center, perspective distance is `D = H / (2 tan(13°))`. This follows from the right triangle formed by half the vertical field. For zoom factor `s`, the camera distance becomes `D/s`. The orthographic camera uses height `H/s` directly. A matching scale at the target plane makes projection changes easier to compare. Perspective still changes the apparent size of objects at different depths. The axis widget uses the inverse camera quaternion to express the world axes in the camera's basis.
 
@@ -66,6 +77,10 @@ Paths are relative to the repository root.
 | [src/geometry/layout.ts](src/geometry/layout.ts) | Physical dimensions, spacing, row definitions, colors assigned by key type |
 | [src/geometry/solids.ts](src/geometry/solids.ts) | Section profiles, palette, vertices, triangle indices and texture coordinates |
 | [src/geometry/camera.ts](src/geometry/camera.ts) | Camera directions, framing and zoom limits |
+| [src/geometry/pose.ts](src/geometry/pose.ts) | Presets, rotations, pivot translation, desk clearance and measurements |
+| [src/components/Geometry.tsx](src/components/Geometry.tsx) | Angle fields, measurements and matrix readout |
+| [src/components/Overlays.tsx](src/components/Overlays.tsx) | Lines, arcs, labels and markers in world space |
+| [src/geometry.css](src/geometry.css) | Geometry panel, tabs and overlay menu styling |
 | [src/components/Keyboard.tsx](src/components/Keyboard.tsx) | Legend texture, materials, knob and status indicator |
 | [src/components/Scene.tsx](src/components/Scene.tsx) | React Three Fiber canvas, lighting, camera synchronization, desk and compass |
 | [src/components/Inspector.tsx](src/components/Inspector.tsx) | Camera buttons, slider and scene switches |
@@ -90,21 +105,22 @@ The browser tests exercise projections, orientation, camera reset, pan, zoom, sc
 
 To preview the production site, run `npm run preview`. For static deployment use the build command `npm run build` and publish the contents of `dist/` at the site root. No server-side code or environment variables are needed.
 
+The pose tests include isolated angles of 0°, 17°, 30°, 45° and 90°, independent matrix products and 36 combined configurations checked against the case and keycap vertices. The browser tests also cover numeric entry, slider synchronization, preset restoration, matrix values, point selection and overlay controls.
+
 ## Experimental plan and limitations
 
 A fair comparison will require manually confirming the actual physical configuration, keeping the keyboard, display, browser and cue pattern fixed, randomizing configuration order and repeating short voluntary trials with rest. Stop if uncomfortable. Practice, familiarity and fatigue can bias outcomes. Polling, input latency, display refresh, rendering delays and browser or operating system scheduling affect timing measurements.
 
 The proposed analysis compares signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
 
-The model approximates a compact keyboard, with no measured manufacturer profile. The underside stays on the desk. The camera is constrained to the upper hemisphere. View settings reset on reload. WebGL 2 is required. The next phase should replace the static shadow with a representation that follows transformed geometry.
+The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. Settings reset on reload. WebGL 2 is required.
 
 ## Roadmap
 
-1. Add front-edge pitch, yaw, roll, a 17° preset, transformed measurements and mathematical overlays. Verify known angles and desk clearance before interpreting the model.
-2. Add physical dimension and color controls, gameplay key highlighting and saved configurations.
-3. Build an original four-key timing test with explicit physical setup confirmation, input handling and interruption rules.
-4. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
+1. Add physical dimension and color controls, gameplay key highlighting and saved configurations.
+2. Build an original four-key timing test with explicit physical setup confirmation, input handling and interruption rules.
+3. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
 
 ## Credits
 
-The student supplied the concept, personal motivation, research question and development brief. OpenAI Codex assisted with architecture, generated the initial implementation and documentation, and wrote and ran tests. The project uses React, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide and Inter. See [third-party notices](src/credits.txt). The keyboard model and interface were generated for this project. No game music, assets or beatmaps are included.
+The student supplied the concept, personal motivation, research question and development brief. OpenAI Codex generated the simulator code and documentation and wrote and ran the tests. The project uses React, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide and Inter. See [third-party notices](src/credits.txt).
