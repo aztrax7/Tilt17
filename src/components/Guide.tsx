@@ -63,17 +63,19 @@ const guides = {
         player’s habit of raising the back of a keyboard by about 17°. That angle is the
         inspiration, not a recommendation.
       </p>
-      <h3>Phase 1 · Interactive model</h3>
+      <h3>Phase 2 · Mathematical simulator</h3>
       <p>
         The simulator draws an 81-key layout from physical dimensions. One unit equals one
         millimeter. X points to the right, Y points up and Z points toward the player.
       </p>
       <p>
-        The board stays flat while you move the camera. Perspective makes distant objects appear
-        smaller. Orthographic projection keeps parallel edges parallel and removes distance-based
-        scaling.
+        Geometry controls the keyboard’s orientation. Camera controls your view. Perspective makes
+        distant objects appear smaller. Orthographic projection keeps parallel edges parallel and
+        removes distance-based scaling.
       </p>
-      <p>Built with React, TypeScript and Three.js, with AI-assisted development.</p>
+      <p>
+        The angle ranges describe the simulation. Use comfortable settings for your own keyboard.
+      </p>
       <details className="mt-4">
         <summary className="cursor-pointer text-blue-300">Third-party notices</summary>
         <pre className="text-xs whitespace-pre-wrap break-words mt-3">{credits}</pre>

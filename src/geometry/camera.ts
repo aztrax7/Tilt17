@@ -12,9 +12,9 @@ export const angles: Record<View, [number, number, number]> = {
   Right: [1, 0, 0],
 }
 export const fov = 26
-export const framing = (aspect: number) => {
+export const framing = (aspect: number, yaw = 0) => {
   // Shared vertical field at the orbit target, in mm, for both projections.
-  const span = Math.max(407 / aspect, 274)
+  const span = Math.max(407 / aspect, 282 + 144 * Math.abs(Math.sin((yaw * Math.PI) / 180)))
   const distance = span / 2 / Math.tan((fov * Math.PI) / 360)
   return { span, distance }
 }

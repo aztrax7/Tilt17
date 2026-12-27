@@ -24,6 +24,7 @@ test('switch projections, inspect six angles and reset', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await ready(page)
+  await button(page, 'Camera').click()
   const start = await axes(page)
   await button(page, 'Top').click()
   const top = await axes(page)
@@ -64,6 +65,7 @@ test('switch projections, inspect six angles and reset', async ({ page }) => {
 
 test('drag, pan, fit, scroll, slider, shortcuts and scene switches', async ({ page }) => {
   await ready(page)
+  await button(page, 'Camera').click()
   const first = await axes(page)
   const drag = async () => {
     await page.mouse.move(445, 440)
@@ -126,6 +128,7 @@ test('offline build opens with no network and exposes mobile navigation', async 
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await button(page, 'Shortcuts').click()
   await button(page, 'Close').click()
+  await button(page, 'Camera').click()
   await button(page, 'Top').click()
   await expect(button(page, 'Top')).toHaveAttribute('aria-pressed', 'true')
   expect(requests).toEqual([])

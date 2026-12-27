@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import {
   CanvasTexture,
+  Matrix4,
   MOUSE,
   TOUCH,
   MathUtils,
@@ -12,6 +13,8 @@ import {
   NoToneMapping,
 } from 'three'
 import { Keyboard } from './Keyboard'
+import { Overlays } from './Overlays'
+import { experiment, pose, type Pose, type Layer, type Reference } from '../geometry/pose'
 import { board, unit } from '../geometry/layout'
 import {
   angles,
@@ -33,6 +36,9 @@ export type Rig = {
   nudge: (horizontal: number, vertical: number) => void
 }
 interface Props {
+  model: Pose
+  layers: Layer[]
+  selected: Reference
   view: View
   rig: Ref<Rig>
   projection: Projection
@@ -44,14 +50,20 @@ interface Props {
 }
 
 const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
-function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Props) {
+// Hold the camera steady while pitching, so the physical pivot stays
+// stationary on screen. Follow only the extra translation for clearance.
+const framingCenter = pose(experiment).world(defaultTarget)
+function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view, model }: Props) {
   const { size, gl, set, invalidate } = useThree()
   const perspective = projection === 'Perspective'
   const aspect = size.width / Math.max(1, size.height)
-  const { span, distance } = framing(aspect)
+  const { span, distance } = framing(aspect, model.angles.yaw)
+  const center = framingCenter.clone()
+  center.y += model.lift
+  const priorCenter = useRef(center)
   const state = useRef({
     dir: new Vector3(...angles[view]).normalize(),
-    target: defaultTarget.clone(),
+    target: center.clone(),
     zoom: 100,
   })
   const camera = useMemo(() => {
@@ -67,7 +79,7 @@ function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Prop
         )
     // The frustum uses world millimeters, not Fiber's pixel-sized defaults.
     return Object.assign(cam, { manual: true })
-  }, [perspective, aspect, span])
+  }, [perspective])
   const control = useMemo(() => new OrbitControls(camera), [camera])
   const apply = (percent: number) => {
     const { dir, target } = state.current
@@ -84,6 +96,13 @@ function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Prop
     invalidate()
   }
   useLayoutEffect(() => {
+    if (camera instanceof PerspectiveCamera) camera.aspect = aspect
+    else {
+      camera.left = (-span * aspect) / 2
+      camera.right = (span * aspect) / 2
+      camera.top = span / 2
+      camera.bottom = -span / 2
+    }
     control.minDistance = distance / (zoomLimits.max / 100)
     control.maxDistance = distance / (zoomLimits.min / 100)
     control.minZoom = zoomLimits.min / 100
@@ -123,19 +142,27 @@ function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Prop
       control.removeEventListener('change', sync)
       control.dispose()
     }
-  }, [camera, control, gl, distance])
+  }, [camera, control, gl, distance, aspect, span])
+  useLayoutEffect(() => {
+    // Preserve the user's pan offset as the model center moves.
+    const offset = center.clone().sub(priorCenter.current)
+    priorCenter.current = center
+    if (offset.lengthSq() === 0) return
+    state.current.target.add(offset)
+    apply(state.current.zoom)
+  }, [model])
   useLayoutEffect(() => {
     control.mouseButtons.LEFT = tool === 'Orbit' ? MOUSE.ROTATE : MOUSE.PAN
     control.touches.ONE = tool === 'Orbit' ? TOUCH.ROTATE : TOUCH.PAN
   }, [tool, control])
   useImperativeHandle(rig, () => ({
     fit() {
-      state.current.target.copy(defaultTarget)
+      state.current.target.copy(center)
       apply(100)
     },
     pick(view) {
       state.current.dir.set(...angles[view]).normalize()
-      state.current.target.copy(defaultTarget)
+      state.current.target.copy(center)
       apply(100)
     },
     zoomTo: apply,
@@ -150,9 +177,14 @@ function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Prop
   return null
 }
 
-// Soft contact under the footprint, baked once in desk space. This model is
-// level. Replace the texture with a transformed shadow when introducing tilt.
-function Contact() {
+// Project the base onto XZ. The two projected edge directions can be
+// non-orthogonal, so preserve the shear with a full affine matrix.
+function Contact({ model }: { model: Pose }) {
+  const x = new Vector3(1, 0, 0).applyMatrix3(model.rotation).setY(0)
+  const z = new Vector3(0, 0, -1).applyMatrix3(model.rotation).setY(0)
+  const shadow = new Matrix4()
+    .makeBasis(x, z, new Vector3(0, 1, 0))
+    .setPosition(model.points.Center.clone().setY(-0.08))
   const texture = useMemo(() => {
     const c = document.createElement('canvas')
     c.width = 1024
@@ -179,9 +211,14 @@ function Contact() {
   }, [])
   useEffect(() => () => texture.dispose(), [texture])
   return (
-    <mesh rotation-x={-Math.PI / 2} position-y={-0.08} renderOrder={2}>
+    <mesh matrix={shadow} matrixAutoUpdate={false} renderOrder={2}>
       <planeGeometry args={[409.6, 240]} />
-      <meshBasicMaterial transparent depthWrite={false} map={texture} />
+      <meshBasicMaterial
+        transparent
+        depthWrite={false}
+        opacity={Math.exp(-model.points.Center.y / 88)}
+        map={texture}
+      />
     </mesh>
   )
 }
@@ -224,8 +261,11 @@ export default function Scene(props: Props) {
       <directionalLight position={[-220, 410, 120]} intensity={1.94} color="#fff8ee" />
       <directionalLight position={[130, 120, -220]} intensity={1.16} color="#d8e5ff" />
       {props.display.grid && <DeskGrid />}
-      {props.display.shadows && <Contact />}
-      <Keyboard legends={props.display.legends} />
+      {props.display.shadows && <Contact model={props.model} />}
+      <group matrix={props.model.transform} matrixAutoUpdate={false}>
+        <Keyboard legends={props.display.legends} />
+      </group>
+      <Overlays model={props.model} layers={props.layers} selected={props.selected} />
     </Canvas>
   )
 }

@@ -30,6 +30,7 @@ test('touch navigation and control taps', async ({ browser }) => {
   await page.goto('http://127.0.0.1:4173/')
   await page.waitForSelector('svg.compass line[x2]', { state: 'attached' })
   const tap = async (name: string) => page.getByRole('button', { name, exact: true }).tap()
+  await tap('Camera')
   await tap('Top')
   await tap('Zoom in')
   await expect(page.getByRole('slider')).toHaveValue('110')

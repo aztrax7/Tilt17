@@ -75,7 +75,7 @@ export function Inspector({
   reset,
 }: Props) {
   return (
-    <aside className="panel inspector">
+    <div className="inspector">
       <section>
         <div className="heading flex items-center">
           <Camera size={18} />
@@ -168,6 +168,6 @@ export function Inspector({
           ))}
         </div>
       </section>
-    </aside>
+    </div>
   )
 }

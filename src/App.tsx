@@ -1,4 +1,13 @@
-import { lazy, Suspense, useState, useEffect, useRef, Component, type ReactNode } from 'react'
+import {
+  lazy,
+  Suspense,
+  useMemo,
+  useState,
+  useEffect,
+  useRef,
+  Component,
+  type ReactNode,
+} from 'react'
 import {
   Box,
   Activity,
@@ -18,8 +27,15 @@ import {
   Scan,
   Orbit,
   CircleHelp,
+  Layers,
+  Camera,
+  BoxSelect,
+  Check,
 } from 'lucide-react'
 import { Inspector } from './components/Inspector'
+import { Geometry } from './components/Geometry'
+import { experiment, pose, overlays, type Reference, type Layer } from './geometry/pose'
+import './geometry.css'
 import { Guide, type GuideName } from './components/Guide'
 import type { Display, Rig } from './components/Scene'
 import type { View, Projection, Tool } from './geometry/camera'
@@ -52,6 +68,21 @@ class Boundary extends Component<{ children: ReactNode }> {
 }
 
 export default function App() {
+  const [angles, update] = useState(experiment)
+  const model = useMemo(() => pose(angles), [angles])
+  const [selected, select] = useState<Reference>('Rear')
+  const [panel, setPanel] = useState<'Geometry' | 'Camera'>('Geometry')
+  const [layers, setLayers] = useState<Layer[]>([])
+  const [openLayers, showLayers] = useState(false)
+  const layerMenu = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!openLayers) return
+    const close = (e: PointerEvent) => {
+      if (!layerMenu.current?.contains(e.target as Node)) showLayers(false)
+    }
+    document.addEventListener('pointerdown', close)
+    return () => document.removeEventListener('pointerdown', close)
+  }, [openLayers])
   const [menu, setMenu] = useState(false)
   const [guide, setGuide] = useState<GuideName | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -83,11 +114,17 @@ export default function App() {
         e.metaKey ||
         e.altKey ||
         e.ctrlKey ||
-        (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow'))
+        e.target instanceof HTMLSelectElement ||
+        (e.target instanceof HTMLInputElement &&
+          (e.target.type === 'number' || e.key.startsWith('Arrow')))
       )
         return
       switch (e.key.toLowerCase()) {
         case 'escape':
+          if (openLayers) {
+            showLayers(false)
+            break
+          }
           setExpanded(false)
           setMenu(false)
           break
@@ -123,7 +160,7 @@ export default function App() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [guide, zoom])
+  }, [guide, zoom, openLayers])
   return (
     <div className={expanded ? 'app expanded' : 'app'}>
       <header>
@@ -179,6 +216,7 @@ export default function App() {
             <Boundary>
               <Suspense fallback={<div className="notice">Building keyboard…</div>}>
                 <Scene
+                  {...{ model, layers, selected }}
                   view={view}
                   rig={rig}
                   display={display}
@@ -201,6 +239,38 @@ export default function App() {
                 ANSI layout <span>·</span> {keys.length} keys
               </p>
             </div>
+          </div>
+          <div className="layer-menu" ref={layerMenu}>
+            <button
+              aria-label="Overlays"
+              aria-expanded={openLayers}
+              onClick={() => showLayers(!openLayers)}
+            >
+              <Layers size={16} />
+              <span>Overlays</span>
+              {layers.length > 0 && <b>{layers.length}</b>}
+            </button>
+            {openLayers && (
+              <div className="layer-list">
+                {(Object.keys(overlays) as Layer[]).map((id) => (
+                  <button
+                    key={id}
+                    aria-pressed={layers.includes(id)}
+                    onClick={() =>
+                      setLayers((old) =>
+                        old.includes(id) ? old.filter((item) => item !== id) : [...old, id],
+                      )
+                    }
+                  >
+                    {overlays[id]}
+                    {layers.includes(id) && <Check size={15} />}
+                  </button>
+                ))}
+                <button disabled={!layers.length} onClick={() => setLayers([])}>
+                  Clear overlays
+                </button>
+              </div>
+            )}
           </div>
           <button
             className="icon expand"
@@ -250,11 +320,29 @@ export default function App() {
             </button>
           </div>
         </div>
-        <Inspector
-          {...{ view, projection, setProjection, pick, zoom, display, reset }}
-          zoomTo={(value) => rig.current?.zoomTo(value)}
-          toggle={(id) => setDisplay((old) => ({ ...old, [id]: !old[id] }))}
-        />
+        <aside className="panel sidebar">
+          <div className="panel-tabs">
+            <button aria-pressed={panel === 'Geometry'} onClick={() => setPanel('Geometry')}>
+              <BoxSelect size={16} />
+              Geometry
+            </button>
+            <button aria-pressed={panel === 'Camera'} onClick={() => setPanel('Camera')}>
+              <Camera size={16} />
+              Camera
+            </button>
+          </div>
+          <div className="panel-body" key={panel}>
+            {panel === 'Geometry' ? (
+              <Geometry {...{ model, update, selected, select }} />
+            ) : (
+              <Inspector
+                {...{ view, projection, setProjection, pick, zoom, display, reset }}
+                zoomTo={(value) => rig.current?.zoomTo(value)}
+                toggle={(id) => setDisplay((old) => ({ ...old, [id]: !old[id] }))}
+              />
+            )}
+          </div>
+        </aside>
       </main>
       <footer className="flex items-center">
         <span>
