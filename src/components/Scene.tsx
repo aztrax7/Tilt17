@@ -1,106 +1,151 @@
 import { useLayoutEffect, useMemo, useRef, useImperativeHandle, type Ref, useEffect } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { CanvasTexture, MOUSE, TOUCH, MathUtils, OrthographicCamera, PerspectiveCamera,
-  Vector3, NoToneMapping } from 'three'
+import {
+  CanvasTexture,
+  MOUSE,
+  TOUCH,
+  MathUtils,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Vector3,
+  NoToneMapping,
+} from 'three'
 import { Keyboard } from './Keyboard'
 import { board, unit } from '../geometry/layout'
-import { angles, defaultTarget, fov, framing, boundZoom, zoomLimits, type Projection, type View, type Tool } from '../geometry/camera'
+import {
+  angles,
+  defaultTarget,
+  fov,
+  framing,
+  boundZoom,
+  zoomLimits,
+  type Projection,
+  type View,
+  type Tool,
+} from '../geometry/camera'
 
-export type Display = {grid:boolean, shadows:boolean, legends:boolean, axes:boolean}
+export type Display = { grid: boolean; shadows: boolean; legends: boolean; axes: boolean }
 export type Rig = {
-  pick:(view:View)=>void
-  zoomTo:(percent:number)=>void
-  nudge:(horizontal:number,vertical:number)=>void
+  fit: () => void
+  pick: (view: View) => void
+  zoomTo: (percent: number) => void
+  nudge: (horizontal: number, vertical: number) => void
 }
 interface Props {
-  rig:Ref<Rig>
-  projection:Projection
-  tool:Tool
-  onZoom:(n:number)=>void
-  onOrbit:()=>void
-  compass:React.RefObject<SVGSVGElement|null>
-  display:Display
+  view: View
+  rig: Ref<Rig>
+  projection: Projection
+  tool: Tool
+  onZoom: (n: number) => void
+  onOrbit: () => void
+  compass: React.RefObject<SVGSVGElement | null>
+  display: Display
 }
 
-const axes = [new Vector3(1,0,0),new Vector3(0,1,0),new Vector3(0,0,1)]
-function Cameras({rig,projection,tool,onZoom,onOrbit,compass}:Props) {
-  const {size,gl,set,invalidate} = useThree()
-  const perspective = projection==='Perspective'
-  const aspect = size.width / Math.max(1,size.height)
-  const {span,distance} = framing(aspect)
-  const state = useRef({dir:new Vector3(...angles.Orbit).normalize(), target:defaultTarget.clone(), zoom:100})
+const axes = [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)]
+function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view }: Props) {
+  const { size, gl, set, invalidate } = useThree()
+  const perspective = projection === 'Perspective'
+  const aspect = size.width / Math.max(1, size.height)
+  const { span, distance } = framing(aspect)
+  const state = useRef({
+    dir: new Vector3(...angles[view]).normalize(),
+    target: defaultTarget.clone(),
+    zoom: 100,
+  })
   const camera = useMemo(() => {
-    const cam = perspective ? new PerspectiveCamera(fov,aspect,1,12000)
-      : new OrthographicCamera(-span*aspect/2,span*aspect/2,span/2,-span/2,1,12000)
-    return cam
-  },[perspective,aspect,span])
-  const control = useMemo(()=>new OrbitControls(camera),[camera])
-  const apply = (percent:number) => {
-    const {dir,target} = state.current
-    const factor = boundZoom(percent)/100
-    camera.position.copy(target).addScaledVector(dir,perspective ? distance/factor : distance)
+    const cam = perspective
+      ? new PerspectiveCamera(fov, aspect, 1, 12000)
+      : new OrthographicCamera(
+          (-span * aspect) / 2,
+          (span * aspect) / 2,
+          span / 2,
+          -span / 2,
+          1,
+          12000,
+        )
+    // The frustum uses world millimeters, not Fiber's pixel-sized defaults.
+    return Object.assign(cam, { manual: true })
+  }, [perspective, aspect, span])
+  const control = useMemo(() => new OrbitControls(camera), [camera])
+  const apply = (percent: number) => {
+    const { dir, target } = state.current
+    const factor = boundZoom(percent) / 100
+    camera.position.copy(target).addScaledVector(dir, perspective ? distance / factor : distance)
     camera.zoom = perspective ? 1 : factor
+    // Setting orthographic zoom directly leaves the camera position unchanged.
+    // OrbitControls may then omit its change event, so update the UI here too.
+    state.current.zoom = factor * 100
+    onZoom(Math.round(state.current.zoom))
     camera.updateProjectionMatrix()
     control.target.copy(target)
     control.update()
     invalidate()
   }
-  useLayoutEffect(()=>{
-    control.minDistance = distance/(zoomLimits.max/100)
-    control.maxDistance = distance/(zoomLimits.min/100)
-    control.minZoom = zoomLimits.min/100
-    control.maxZoom = zoomLimits.max/100
-    control.maxPolarAngle = Math.PI/2
-    control.rotateSpeed = .68
+  useLayoutEffect(() => {
+    control.minDistance = distance / (zoomLimits.max / 100)
+    control.maxDistance = distance / (zoomLimits.min / 100)
+    control.minZoom = zoomLimits.min / 100
+    control.maxZoom = zoomLimits.max / 100
+    control.maxPolarAngle = Math.PI / 2
+    control.rotateSpeed = 0.68
     control.connect(gl.domElement)
-    set({camera})
+    set({ camera })
     function sync() {
       const current = state.current
       const diff = camera.position.clone().sub(control.target)
-      const zoom = 100 * (perspective ? distance/diff.length() : camera.zoom)
+      const zoom = 100 * (perspective ? distance / diff.length() : camera.zoom)
       diff.normalize()
-      if (diff.distanceTo(current.dir) > .00001) onOrbit()
+      if (diff.distanceTo(current.dir) > 0.00001) onOrbit()
       current.dir.copy(diff)
       current.zoom = zoom
       current.target.copy(control.target)
       onZoom(Math.round(zoom))
       const inverse = camera.quaternion.clone().invert()
-      axes.forEach((axis,i)=>{
+      axes.forEach((axis, i) => {
         const el = compass.current?.children[i]
         if (!el) return
         const v = axis.clone().applyQuaternion(inverse)
-        const x = 25*v.x, y = -25*v.y
-        el.children[0].setAttribute('x2',String(x))
-        el.children[0].setAttribute('y2',String(y))
-        el.children[1].setAttribute('transform', 'translate('+1.39*x+' '+1.39*y+')')
-        el.setAttribute('opacity', v.z < -.985 ? '0' : '1')
+        const x = 25 * v.x,
+          y = -25 * v.y
+        el.children[0].setAttribute('x2', String(x))
+        el.children[0].setAttribute('y2', String(y))
+        el.children[1].setAttribute('transform', 'translate(' + 1.39 * x + ' ' + 1.39 * y + ')')
+        el.setAttribute('opacity', Math.abs(v.z) > 0.985 ? '0' : '1')
       })
       invalidate()
     }
     apply(state.current.zoom)
     sync()
-    control.addEventListener('change',sync)
-    return ()=>{ control.removeEventListener('change',sync); control.dispose() }
-  },[camera,control,gl,distance])
-  useLayoutEffect(()=>{
-    control.mouseButtons.LEFT = tool==='Orbit'? MOUSE.ROTATE : MOUSE.PAN
-    control.touches.ONE = tool==='Orbit'? TOUCH.ROTATE : TOUCH.PAN
-  },[tool,control])
-  useImperativeHandle(rig,()=>({
+    control.addEventListener('change', sync)
+    return () => {
+      control.removeEventListener('change', sync)
+      control.dispose()
+    }
+  }, [camera, control, gl, distance])
+  useLayoutEffect(() => {
+    control.mouseButtons.LEFT = tool === 'Orbit' ? MOUSE.ROTATE : MOUSE.PAN
+    control.touches.ONE = tool === 'Orbit' ? TOUCH.ROTATE : TOUCH.PAN
+  }, [tool, control])
+  useImperativeHandle(rig, () => ({
+    fit() {
+      state.current.target.copy(defaultTarget)
+      apply(100)
+    },
     pick(view) {
       state.current.dir.set(...angles[view]).normalize()
       state.current.target.copy(defaultTarget)
       apply(100)
     },
-    zoomTo:apply,
-    nudge(horizontal,vertical) {
-      const theta = control.getAzimuthalAngle()+horizontal*.12
-      const phi = MathUtils.clamp(control.getPolarAngle()+vertical*.12,.000001,Math.PI/2)
-      state.current.dir.setFromSphericalCoords(1,phi,theta)
+    zoomTo: apply,
+    nudge(horizontal, vertical) {
+      const theta = control.getAzimuthalAngle() + horizontal * 0.12
+      const phi = MathUtils.clamp(control.getPolarAngle() + vertical * 0.12, 0.000001, Math.PI / 2)
+      state.current.dir.setFromSphericalCoords(1, phi, theta)
       apply(state.current.zoom)
       onOrbit()
-    }
+    },
   }))
   return null
 }
@@ -108,35 +153,49 @@ function Cameras({rig,projection,tool,onZoom,onOrbit,compass}:Props) {
 // Soft contact under the footprint, baked once in desk space. This model is
 // level. Replace the texture with a transformed shadow when introducing tilt.
 function Contact() {
-  const texture = useMemo(()=>{
-    const c=document.createElement('canvas')
-    c.width=1024
-    c.height=600
-    const ctx=c.getContext('2d')!
-    for (const [blur,offset,alpha] of [[34,20,.84],[10,5,.84],[3,1,.93]]) {
-      ctx.filter='blur('+blur+'px)'
-      ctx.fillStyle='rgba(0,0,0,'+alpha+')'
+  const texture = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 1024
+    c.height = 600
+    const ctx = c.getContext('2d')!
+    for (const [blur, offset, alpha] of [
+      [34, 20, 0.84],
+      [10, 5, 0.84],
+      [3, 1, 0.93],
+    ]) {
+      ctx.filter = 'blur(' + blur + 'px)'
+      ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')'
       ctx.beginPath()
-      ctx.roundRect((1024-board.width*2.5)/2+offset/3,(600-board.depth*2.5)/2+offset,
-        board.width*2.5,board.depth*2.5,25)
+      ctx.roundRect(
+        (1024 - board.width * 2.5) / 2 + offset / 3,
+        (600 - board.depth * 2.5) / 2 + offset,
+        board.width * 2.5,
+        board.depth * 2.5,
+        25,
+      )
       ctx.fill()
     }
     return new CanvasTexture(c)
-  },[])
-  useEffect(()=>()=>texture.dispose(),[texture])
-  return <mesh rotation-x={-Math.PI/2} position-y={-.08} renderOrder={2}>
-    <planeGeometry args={[409.6,240]}/>
-    <meshBasicMaterial transparent depthWrite={false} map={texture}/>
-  </mesh>
+  }, [])
+  useEffect(() => () => texture.dispose(), [texture])
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.08} renderOrder={2}>
+      <planeGeometry args={[409.6, 240]} />
+      <meshBasicMaterial transparent depthWrite={false} map={texture} />
+    </mesh>
+  )
 }
 
 function DeskGrid() {
-  return <mesh rotation-x={-Math.PI/2} position-y={-.12} renderOrder={1}>
-    <planeGeometry args={[1800,1800]}/>
-    <shaderMaterial transparent depthWrite={false}
-      vertexShader={`varying vec2 desk;
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.12} renderOrder={1}>
+      <planeGeometry args={[1800, 1800]} />
+      <shaderMaterial
+        transparent
+        depthWrite={false}
+        vertexShader={`varying vec2 desk;
         void main(){desk=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`}
-      fragmentShader={`varying vec2 desk;
+        fragmentShader={`varying vec2 desk;
         void main(){
           vec2 p = desk / ${unit};
           vec2 delta = max(fwidth(p), vec2(.0001));
@@ -145,20 +204,28 @@ function DeskGrid() {
           float dotMask = 1.0-smoothstep(.45,1.5,length(d));
           float fade = 1.0-smoothstep(110.,420.,length(desk));
           gl_FragColor=vec4(.55,.65,.84,fade*(.105*line+.17*dotMask));
-        }`}/>
-  </mesh>
+        }`}
+      />
+    </mesh>
+  )
 }
 
-export default function Scene(props:Props) {
-  return <Canvas frameloop="demand" dpr={[1,2]} flat
-    gl={{alpha:true,antialias:true,toneMapping:NoToneMapping}}
-    fallback={<p>WebGL 2 is required. Enable hardware acceleration and reload.</p>}>
-    <Cameras {...props}/>
-    <hemisphereLight args={['#f0f4ff','#9aaccd',1.72]}/>
-    <directionalLight position={[-220,410,120]} intensity={2.04} color="#fff8ee"/>
-    <directionalLight position={[130,120,-220]} intensity={1.16} color="#d8e5ff"/>
-    {props.display.grid && <DeskGrid/>}
-    {props.display.shadows && <Contact/>}
-    <Keyboard legends={props.display.legends}/>
-  </Canvas>
+export default function Scene(props: Props) {
+  return (
+    <Canvas
+      frameloop="demand"
+      dpr={[1, 2]}
+      flat
+      gl={{ alpha: true, antialias: true, toneMapping: NoToneMapping }}
+      fallback={<p>WebGL 2 is required. Enable hardware acceleration and reload.</p>}
+    >
+      <Cameras {...props} />
+      <hemisphereLight args={['#f0f4ff', '#9aaccd', 1.46]} />
+      <directionalLight position={[-220, 410, 120]} intensity={1.94} color="#fff8ee" />
+      <directionalLight position={[130, 120, -220]} intensity={1.16} color="#d8e5ff" />
+      {props.display.grid && <DeskGrid />}
+      {props.display.shadows && <Contact />}
+      <Keyboard legends={props.display.legends} />
+    </Canvas>
+  )
 }

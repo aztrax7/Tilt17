@@ -12,48 +12,66 @@ export class Loft {
   private indices: number[] = []
   private uvs: number[] = []
 
-  add(x:number, z:number, width:number, depth:number, tint:string,
-      profile:Section[], tile = -1, steps = 5) {
+  add(
+    x: number,
+    z: number,
+    width: number,
+    depth: number,
+    tint: string,
+    profile: Section[],
+    tile = -1,
+    steps = 5,
+  ) {
     const color = new Color(tint)
     const count = 4 * (steps + 1)
     const first = this.positions.length / 3
-    const vertex = (dx:number, y:number, dz:number, value:number, print:boolean) => {
-      this.positions.push(x+dx, y, z+dz)
-      this.colors.push(color.r*value, color.g*value, color.b*value)
+    const vertex = (dx: number, y: number, dz: number, value: number, print: boolean) => {
+      this.positions.push(x + dx, y, z + dz)
+      this.colors.push(color.r * value, color.g * value, color.b * value)
       if (print && tile >= 0) {
-        this.uvs.push((tile%atlasSize + .5 + dx/width)/atlasSize,
-          1 - (Math.floor(tile/atlasSize) + .5 + dz/depth)/atlasSize)
-      } else this.uvs.push(.99,.01)
+        this.uvs.push(
+          ((tile % atlasSize) + 0.5 + dx / width) / atlasSize,
+          1 - (Math.floor(tile / atlasSize) + 0.5 + dz / depth) / atlasSize,
+        )
+      } else this.uvs.push(0.99, 0.01)
     }
     profile.forEach(([height, inset, radius, light], level) => {
       const base = first + count * level
-      for (let q=0; q<4; q++) {
-        const cx = (q===0 || q===3 ? 1 : -1)*(width/2-inset-radius)
-        const cz = (q<2 ? 1 : -1)*(depth/2-inset-radius)
-        for (let j=0; j<=steps; j++) {
-          const angle = (q+j/steps) * Math.PI/2
-          vertex(cx+radius*Math.cos(angle),height,cz+radius*Math.sin(angle),light,level===profile.length-1)
+      for (let q = 0; q < 4; q++) {
+        const cx = (q === 0 || q === 3 ? 1 : -1) * (width / 2 - inset - radius)
+        const cz = (q < 2 ? 1 : -1) * (depth / 2 - inset - radius)
+        for (let j = 0; j <= steps; j++) {
+          const angle = ((q + j / steps) * Math.PI) / 2
+          vertex(
+            cx + radius * Math.cos(angle),
+            height,
+            cz + radius * Math.sin(angle),
+            light,
+            level === profile.length - 1,
+          )
         }
       }
-      if (level) for(let i=0; i<count; i++) {
-        const a = base+i, b = base+(i+1)%count
-        this.indices.push(a-count,a,b, b,b-count,a-count)
-      }
+      if (level)
+        for (let i = 0; i < count; i++) {
+          const a = base + i,
+            b = base + ((i + 1) % count)
+          this.indices.push(a - count, a, b, b, b - count, a - count)
+        }
     })
-    const [top,,,brightness] = profile[profile.length-1]
+    const [top, , , brightness] = profile[profile.length - 1]
     const center = this.positions.length / 3
-    vertex(0,top,0,brightness,true)
-    for(let i=0; i<count; i++) {
-      const a = center-count
-      this.indices.push(center,a+(i+1)%count,a+i)
+    vertex(0, top, 0, brightness, true)
+    for (let i = 0; i < count; i++) {
+      const a = center - count
+      this.indices.push(center, a + ((i + 1) % count), a + i)
     }
   }
   finish() {
     const geometry = new BufferGeometry()
     geometry.setIndex(this.indices)
-    geometry.setAttribute('position',new Float32BufferAttribute(this.positions,3))
-    geometry.setAttribute('color',new Float32BufferAttribute(this.colors,3))
-    geometry.setAttribute('uv',new Float32BufferAttribute(this.uvs,2))
+    geometry.setAttribute('position', new Float32BufferAttribute(this.positions, 3))
+    geometry.setAttribute('color', new Float32BufferAttribute(this.colors, 3))
+    geometry.setAttribute('uv', new Float32BufferAttribute(this.uvs, 2))
     geometry.computeVertexNormals()
     return geometry
   }
@@ -61,19 +79,44 @@ export class Loft {
 
 export function keycaps() {
   const caps = new Loft()
-  const palette = {ivory:'#e7e9ec',slate:'#a4aebf',blue:'#477ff0'}
-  keys.forEach(({label,units,x,z,tone,row}, i) => {
-    const top = board.height + [10.7,10.1,9.5,9,9.4,9.8][row]
-    const w = units * unit - .98
-    const d = unit - .98
+  const palette = { ivory: '#e7e9ec', slate: '#a4aebf', blue: '#477ff0' }
+  keys.forEach(({ label, units, x, z, tone, row }, i) => {
+    const top = board.height + [10.7, 10.1, 9.5, 9, 9.4, 9.8][row]
+    const w = units * unit - 0.98
+    const d = unit - 0.98
     const base = board.height - 1
-    caps.add(x,z,w,d,palette[tone],[
-      [base,.2,1.8,.19], [base+1,0,2,.37], [base+2.4,.06,2,.62],
-      [top-1,1.33,1.9,.89], [top-.48,1.55,1.8,.98],
-      [top-.13,1.94,1.64,1],[top,2.42,1.46,1],[top,2.44,1.45,1]
-    ],i)
-    if (label==='F' || label==='J') {
-      caps.add(x,z+5.1,4,.62,'#c9ccd3',[[top,0,.3,1],[top+.3,.08,.2,1]],-1,3)
+    caps.add(
+      x,
+      z,
+      w,
+      d,
+      palette[tone],
+      [
+        [base, 0.2, 1.8, 0.19],
+        [base + 1, 0, 2, 0.33],
+        [base + 2.4, 0.06, 2, 0.54],
+        [top - 1, 1.33, 1.9, 0.89],
+        [top - 0.48, 1.55, 1.8, 0.98],
+        [top - 0.13, 1.94, 1.64, 1],
+        [top, 2.42, 1.46, 1],
+        [top, 2.44, 1.45, 1],
+      ],
+      i,
+    )
+    if (label === 'F' || label === 'J') {
+      caps.add(
+        x,
+        z + 5.1,
+        4,
+        0.62,
+        '#c9ccd3',
+        [
+          [top, 0, 0.3, 1],
+          [top + 0.3, 0.08, 0.2, 1],
+        ],
+        -1,
+        3,
+      )
     }
   })
   return caps.finish()
@@ -81,12 +124,32 @@ export function keycaps() {
 
 export function chassis() {
   const body = new Loft()
-  const {width:w,depth:d,height:h} = board
-  body.add(0,0,w,d,'#606a7d',[
-    [0,3,7,.55],[1,1,8,.75],[2,.4,8,.95],[5,.4,8,1],
-    [5.3,.9,8,.4],[5.85,.9,8,.3],[6,0,8,1],[h-1.4,0,8,1],
-    [h-.5,.4,7.6,1.3],[h,1.35,7,1.35],[h,1.7,6.8,.97],
-    [h,5.35,4.2,.97],[h-.4,5.85,3.8,.5],[h-2.5,6.1,3.6,.12],[h-3,6.5,3.5,.08]
-  ],-1,12)
+  const { width: w, depth: d, height: h } = board
+  body.add(
+    0,
+    0,
+    w,
+    d,
+    '#606a7d',
+    [
+      [0, 3, 7, 0.55],
+      [1, 1, 8, 0.75],
+      [2, 0.4, 8, 0.95],
+      [5, 0.4, 8, 1],
+      [5.3, 0.9, 8, 0.4],
+      [5.85, 0.9, 8, 0.3],
+      [6, 0, 8, 1],
+      [h - 1.4, 0, 8, 1],
+      [h - 0.5, 0.4, 7.6, 1.3],
+      [h, 1.35, 7, 1.35],
+      [h, 1.7, 6.8, 0.97],
+      [h, 5.35, 4.2, 0.97],
+      [h - 0.4, 5.85, 3.8, 0.5],
+      [h - 2.5, 6.1, 3.6, 0.12],
+      [h - 3, 6.5, 3.5, 0.08],
+    ],
+    -1,
+    12,
+  )
   return body.finish()
 }

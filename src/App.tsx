@@ -1,118 +1,280 @@
 import { lazy, Suspense, useState, useEffect, useRef, Component, type ReactNode } from 'react'
-import { Box, Activity, ChartNoAxesCombined, BookOpen, Info, Keyboard, Menu, X, Maximize, Minimize,
-  Mouse, MousePointer2, Hand, Move3D, Rotate3d, Scan, Orbit, CircleHelp } from 'lucide-react'
+import {
+  Box,
+  Activity,
+  ChartNoAxesCombined,
+  BookOpen,
+  Info,
+  Keyboard,
+  Menu,
+  X,
+  Maximize,
+  Minimize,
+  Mouse,
+  MousePointer2,
+  Hand,
+  Move3D,
+  Rotate3d,
+  Scan,
+  Orbit,
+  CircleHelp,
+} from 'lucide-react'
 import { Inspector } from './components/Inspector'
 import { Guide, type GuideName } from './components/Guide'
 import type { Display, Rig } from './components/Scene'
 import type { View, Projection, Tool } from './geometry/camera'
 import { keys } from './geometry/layout'
+import logo from './tilt.svg'
 
-const Scene = lazy(()=>import('./components/Scene'))
-const navigation = [['Simulator',Box],['Performance Lab',Activity],['Analytics',ChartNoAxesCombined],['Methodology',BookOpen],['About',Info]] as const
+const Scene = lazy(() => import('./components/Scene'))
+const navigation = [
+  ['Simulator', Box],
+  ['Performance Lab', Activity],
+  ['Analytics', ChartNoAxesCombined],
+  ['Methodology', BookOpen],
+  ['About', Info],
+] as const
 
-class Boundary extends Component<{children:ReactNode}> {
-  state={failed:false}
-  static getDerivedStateFromError(){return {failed:true}}
-  render(){
-    return this.state.failed ? <div className="notice">The 3D view could not start. Check WebGL 2 and hardware acceleration, then reload.</div> : this.props.children
+class Boundary extends Component<{ children: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  render() {
+    return this.state.failed ? (
+      <div className="notice">
+        The 3D view could not start. Check WebGL 2 and hardware acceleration, then reload.
+      </div>
+    ) : (
+      this.props.children
+    )
   }
 }
 
-export default function App(){
-  const [menu,setMenu]=useState(false)
-  const [guide,setGuide]=useState<GuideName|null>(null)
-  const [expanded,setExpanded]=useState(false)
-  const [projection,setProjection]=useState<Projection>('Perspective')
-  const [view,setView]=useState<View>('Orbit')
-  const [tool,setTool]=useState<Tool>('Orbit')
-  const [zoom,setZoom]=useState(100)
-  const [display,setDisplay]=useState<Display>({grid:true,shadows:true,legends:true,axes:true})
-  const compass=useRef<SVGSVGElement>(null)
-  const rig=useRef<Rig>(null)
-  function pick(v:View) {
+export default function App() {
+  const [menu, setMenu] = useState(false)
+  const [guide, setGuide] = useState<GuideName | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [projection, setProjection] = useState<Projection>('Perspective')
+  const [view, setView] = useState<View>('Orbit')
+  const [tool, setTool] = useState<Tool>('Orbit')
+  const [zoom, setZoom] = useState(100)
+  const [display, setDisplay] = useState<Display>({
+    grid: true,
+    shadows: true,
+    legends: true,
+    axes: true,
+  })
+  const compass = useRef<SVGSVGElement>(null)
+  const rig = useRef<Rig>(null)
+  function pick(v: View) {
     setView(v)
     rig.current?.pick(v)
   }
-  function reset(){
+  function reset() {
     pick('Orbit')
     setProjection('Perspective')
     setTool('Orbit')
   }
-  useEffect(()=>{
-    function shortcut(e:KeyboardEvent){
-      if(guide || e.metaKey || e.altKey || e.ctrlKey || e.target instanceof HTMLInputElement)return
-      switch(e.key.toLowerCase()){
-        case 'escape': setExpanded(false); setMenu(false); break
-        case 'r':reset();break
-        case 'f':setExpanded(v=>!v);break
-        case '+':case '=':rig.current?.zoomTo(zoom+10);break
-        case '-':rig.current?.zoomTo(zoom-10);break
-        case 'arrowleft':rig.current?.nudge(-1,0);break
-        case 'arrowright':rig.current?.nudge(1,0);break
-        case 'arrowup':rig.current?.nudge(0,-1);break
-        case 'arrowdown':rig.current?.nudge(0,1);break
-        default:return
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        guide ||
+        e.metaKey ||
+        e.altKey ||
+        e.ctrlKey ||
+        (e.target instanceof HTMLInputElement && e.key.startsWith('Arrow'))
+      )
+        return
+      switch (e.key.toLowerCase()) {
+        case 'escape':
+          setExpanded(false)
+          setMenu(false)
+          break
+        case 'r':
+          reset()
+          break
+        case 'f':
+          setExpanded((v) => !v)
+          break
+        case '+':
+        case '=':
+          rig.current?.zoomTo(zoom + 10)
+          break
+        case '-':
+          rig.current?.zoomTo(zoom - 10)
+          break
+        case 'arrowleft':
+          rig.current?.nudge(-1, 0)
+          break
+        case 'arrowright':
+          rig.current?.nudge(1, 0)
+          break
+        case 'arrowup':
+          rig.current?.nudge(0, -1)
+          break
+        case 'arrowdown':
+          rig.current?.nudge(0, 1)
+          break
+        default:
+          return
       }
       e.preventDefault()
     }
-    window.addEventListener('keydown',shortcut)
-    return ()=>window.removeEventListener('keydown',shortcut)
-  },[guide,zoom])
-  return <div className={expanded?'app expanded':'app'}>
-    <header>
-      <div className="brand flex items-center"><img src="/tilt.svg" alt=""/>Tilt<span>17</span></div>
-      <nav className={menu?'open':''} aria-label="Main">
-        {navigation.map(([label,Icon])=>
-          <button key={label} aria-current={label==='Simulator'?'page':undefined}
-            onClick={()=>{setMenu(false);if(label!=='Simulator')setGuide(label)}}>
-              <Icon size={17}/>{label}
-          </button>)}
-      </nav>
-      <div className="flex items-center justify-end gap-2">
-        <button className="help" onClick={()=>{setMenu(false);setGuide('Shortcuts')}} aria-label="Shortcuts">
-          <CircleHelp size={16}/><span>Controls</span>
-        </button>
-        <button className="mobile icon" aria-label="Menu" aria-expanded={menu} onClick={()=>setMenu(!menu)}>{menu?<X/>:<Menu/>}</button>
-      </div>
-    </header>
-    <main>
-      <div className="panel viewport">
-        <div className="canvas" data-tool={tool} role="region" aria-label="Interactive keyboard model">
-          <Boundary><Suspense fallback={<div className="notice">Building keyboard…</div>}>
-            <Scene rig={rig} display={display} projection={projection} tool={tool} onZoom={setZoom}
-              onOrbit={()=>setView('Orbit')} compass={compass}/>
-          </Suspense></Boundary>
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [guide, zoom])
+  return (
+    <div className={expanded ? 'app expanded' : 'app'}>
+      <header>
+        <div className="brand flex items-center">
+          <img src={logo} alt="" />
+          Tilt<span>17</span>
         </div>
-        <div className="model flex items-center">
-          <div className="model-icon"><Keyboard size={23}/></div>
-          <div><h1>75% Keyboard</h1><p>ANSI layout <span>·</span> {keys.length} keys</p></div>
+        <nav className={menu ? 'open' : ''} aria-label="Main">
+          {navigation.map(([label, Icon]) => (
+            <button
+              key={label}
+              aria-current={label === 'Simulator' ? 'page' : undefined}
+              onClick={() => {
+                setMenu(false)
+                if (label !== 'Simulator') setGuide(label)
+              }}
+            >
+              <Icon size={17} />
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="flex items-center justify-end gap-2">
+          <button
+            className="help"
+            onClick={() => {
+              setMenu(false)
+              setGuide('Shortcuts')
+            }}
+            aria-label="Shortcuts"
+          >
+            <CircleHelp size={16} />
+            <span>Controls</span>
+          </button>
+          <button
+            className="mobile icon"
+            aria-label="Menu"
+            aria-expanded={menu}
+            onClick={() => setMenu(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
         </div>
-        <button className="icon expand" onClick={()=>setExpanded(!expanded)} aria-label={expanded?'Restore viewport':'Expand viewport'} title="Toggle expanded view (F)">
-          {expanded?<Minimize size={18}/>:<Maximize size={18}/>}
-        </button>
-        <svg className="compass" style={{visibility:display.axes?'visible':'hidden'}} ref={compass} viewBox="-46 -46 92 92" aria-label="World axes">
-          {['X','Y','Z'].map((axis,i)=><g key={axis} color={['#ff878a','#6bd5ac','#79abff'][i]}>
-            <line stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-            <g><text textAnchor="middle" dy="0.35em" fontSize="12" fontWeight="600" fill="currentColor">{axis}</text></g>
-          </g>)}
-          <circle r="3.4" fill="#d0d6df"/>
-        </svg>
-        <div className="toolbar flex items-center" role="group" aria-label="Viewport tools">
-          <button aria-pressed={tool==='Orbit'} onClick={()=>setTool('Orbit')}><Orbit size={17}/>Orbit</button>
-          <button aria-pressed={tool==='Pan'} onClick={()=>setTool('Pan')}><Hand size={16}/>Pan</button>
-          <i/>
-          <button onClick={()=>pick(view)} aria-label="Fit to view" title="Fit to view"><Scan size={18}/></button>
+      </header>
+      <main>
+        <div className="panel viewport">
+          <div
+            className="canvas"
+            data-tool={tool}
+            role="region"
+            aria-label="Interactive keyboard model"
+          >
+            <Boundary>
+              <Suspense fallback={<div className="notice">Building keyboard…</div>}>
+                <Scene
+                  view={view}
+                  rig={rig}
+                  display={display}
+                  projection={projection}
+                  tool={tool}
+                  onZoom={setZoom}
+                  onOrbit={() => setView('Orbit')}
+                  compass={compass}
+                />
+              </Suspense>
+            </Boundary>
+          </div>
+          <div className="model flex items-center">
+            <div className="model-icon">
+              <Keyboard size={23} />
+            </div>
+            <div>
+              <h1>75% Keyboard</h1>
+              <p>
+                ANSI layout <span>·</span> {keys.length} keys
+              </p>
+            </div>
+          </div>
+          <button
+            className="icon expand"
+            onClick={() => setExpanded(!expanded)}
+            aria-label={expanded ? 'Restore viewport' : 'Expand viewport'}
+            title="Toggle expanded view (F)"
+          >
+            {expanded ? <Minimize size={18} /> : <Maximize size={18} />}
+          </button>
+          <svg
+            className="compass"
+            style={{ visibility: display.axes ? 'visible' : 'hidden' }}
+            ref={compass}
+            viewBox="-46 -46 92 92"
+            aria-label="World axes"
+          >
+            {['X', 'Y', 'Z'].map((axis, i) => (
+              <g key={axis} color={['#ff878a', '#6bd5ac', '#79abff'][i]}>
+                <line stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                <g>
+                  <text
+                    textAnchor="middle"
+                    dy="0.35em"
+                    fontSize="12"
+                    fontWeight="600"
+                    fill="currentColor"
+                  >
+                    {axis}
+                  </text>
+                </g>
+              </g>
+            ))}
+            <circle r="3.4" fill="#d0d6df" />
+          </svg>
+          <div className="toolbar flex items-center" role="group" aria-label="Viewport tools">
+            <button aria-pressed={tool === 'Orbit'} onClick={() => setTool('Orbit')}>
+              <Orbit size={17} />
+              Orbit
+            </button>
+            <button aria-pressed={tool === 'Pan'} onClick={() => setTool('Pan')}>
+              <Hand size={16} />
+              Pan
+            </button>
+            <i />
+            <button onClick={() => rig.current?.fit()} aria-label="Fit to view" title="Fit to view">
+              <Scan size={18} />
+            </button>
+          </div>
         </div>
-      </div>
-      <Inspector {...{view,projection,setProjection,pick,zoom,display,reset}} zoomTo={value=>rig.current?.zoomTo(value)}
-        toggle={id=>setDisplay(old=>({...old,[id]:!old[id]}))}/>
-    </main>
-    <footer className="flex items-center">
-      <span><MousePointer2/>Drag to {tool.toLowerCase()}</span>
-      <span><Move3D/>Right-drag to pan</span>
-      <span><Mouse/>Scroll to zoom</span>
-      <span className="ml-auto"><Rotate3d/>{projection} view</span>
-    </footer>
-    {guide && <Guide name={guide} close={()=>setGuide(null)}/>}
-  </div>
+        <Inspector
+          {...{ view, projection, setProjection, pick, zoom, display, reset }}
+          zoomTo={(value) => rig.current?.zoomTo(value)}
+          toggle={(id) => setDisplay((old) => ({ ...old, [id]: !old[id] }))}
+        />
+      </main>
+      <footer className="flex items-center">
+        <span>
+          <MousePointer2 />
+          Drag to {tool.toLowerCase()}
+        </span>
+        <span>
+          <Move3D />
+          Right-drag to pan
+        </span>
+        <span>
+          <Mouse />
+          Scroll to zoom
+        </span>
+        <span className="ml-auto">
+          <Rotate3d />
+          {projection} view
+        </span>
+      </footer>
+      {guide && <Guide name={guide} close={() => setGuide(null)} />}
+    </div>
+  )
 }
