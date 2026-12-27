@@ -21,6 +21,7 @@ export class Loft {
     profile: Section[],
     tile = -1,
     steps = 5,
+    closed = false,
   ) {
     const color = new Color(tint)
     const count = 4 * (steps + 1)
@@ -59,10 +60,25 @@ export class Loft {
         }
     })
     const [top, , , brightness] = profile[profile.length - 1]
+    if (closed) {
+      // Duplicate the rim so the flat underside has its own downward normals.
+      const start = this.positions.length / 3
+      for (let i = 0; i < count; i++) {
+        const offset = (first + i) * 3
+        vertex(
+          this.positions[offset] - x,
+          profile[0][0],
+          this.positions[offset + 2] - z,
+          0.62,
+          false,
+        )
+      }
+      for (let i = 1; i < count - 1; i++) this.indices.push(start, start + i, start + i + 1)
+    }
     const center = this.positions.length / 3
     vertex(0, top, 0, brightness, true)
     for (let i = 0; i < count; i++) {
-      const a = center - count
+      const a = first + count * (profile.length - 1)
       this.indices.push(center, a + ((i + 1) % count), a + i)
     }
   }
@@ -150,6 +166,7 @@ export function chassis() {
     ],
     -1,
     12,
+    true,
   )
   return body.finish()
 }
