@@ -12,7 +12,7 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Audio Offset test setup](docs/offset.png)
 
-Choose **Audio Offset**, set a comfortable volume, and start. Press Space or tap the pad once per click. The first four clicks are practice, followed by 20 measured beats at 120 BPM. Repeat three times with the same input and sound output. If results disagree, check the setup before changing any game settings.
+Choose **Audio Offset**, set a comfortable volume, and start. After the three-second countdown, press Space or tap the pad once per click. The first four clicks are practice, followed by 20 measured beats at 120 BPM. Repeat three times with the same input and sound output. If results disagree, check the setup before changing any game settings.
 
 A positive result means the input reached the browser after the estimated click. A negative result means it arrived before the click. Zero means alignment to the nearest millisecond. A +25 ms result does not imply a particular game's offset should be set to +25 ms. Each game defines its own correction direction.
 

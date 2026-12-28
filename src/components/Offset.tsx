@@ -3,6 +3,8 @@ import { Headphones, X, Play, Square, AudioLines } from 'lucide-react'
 import { Taps, outputTime, period, warmup, beats } from '../offset'
 import '../offset.css'
 
+const countdownSeconds = 3
+
 function clicks(ctx: AudioContext) {
   const tone = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.04), ctx.sampleRate)
   const data = tone.getChannelData(0)
@@ -10,7 +12,7 @@ function clicks(ctx: AudioContext) {
     const t = i / ctx.sampleRate
     data[i] = 0.28 * Math.sin(2 * Math.PI * 1050 * t) * Math.min(1, t / 0.001) * Math.exp(-t * 170)
   }
-  const first = ctx.currentTime + 0.6
+  const first = ctx.currentTime + countdownSeconds
   for (let i = 0; i < warmup + beats; i++) {
     const node = ctx.createBufferSource()
     node.buffer = tone
@@ -98,7 +100,7 @@ export function Offset({ close }: { close: () => void }) {
     cancel.current = release
     window.addEventListener('blur', interrupt)
     document.addEventListener('visibilitychange', interrupt)
-    const deadline = performance.now() + 16000
+    const deadline = performance.now() + 16000 + countdownSeconds * 1000
     timer = window.setInterval(() => {
       if (performance.now() > deadline) {
         stop('Audio timing unavailable. Check your output device and try again.')
@@ -121,6 +123,9 @@ export function Offset({ close }: { close: () => void }) {
       } else if (!recording && elapsed >= (warmup - 0.5) * period) {
         recording = true
         say('Recording · Keep tapping')
+      } else if (!recording) {
+        const seconds = Math.min(countdownSeconds, Math.ceil(-elapsed / 1000))
+        say(seconds > 0 ? `Get ready · ${seconds}` : 'Warm-up · Tap along now')
       }
     }, 80)
     try {
@@ -132,7 +137,7 @@ export function Offset({ close }: { close: () => void }) {
         if (ctx?.state !== 'running') interrupt()
       }
       first = clicks(ctx)
-      say('Warm-up · Tap along now')
+      say(`Get ready · ${countdownSeconds}`)
       window.addEventListener('keydown', key)
       pad.current?.focus()
       record.current = tap
