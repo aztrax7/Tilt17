@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Activity, Play, X, RotateCcw } from 'lucide-react'
+import { BookOpen, ChevronDown, Activity, Play, X, RotateCcw } from 'lucide-react'
 import {
   capacity,
   pattern,
@@ -204,6 +204,7 @@ export function Lab({ profile, close }: { profile: Profile; close: () => void })
   const dialog = useRef<HTMLDialogElement>(null)
   const [settings, set] = useState(presets.Standard)
   const [physical, report] = useState(profile.angles)
+  const [help, setHelp] = useState(false)
   const [confirmed, confirm] = useState(false)
   const [trial, start] = useState<Trial | null>(null)
   const [result, show] = useState(lastRun)
@@ -249,11 +250,114 @@ export function Lab({ profile, close }: { profile: Profile; close: () => void })
         <h2>Performance Lab</h2>
         <span>4K timing</span>
         {!trial && (
-          <button className="icon ml-auto" aria-label="Close" onClick={close}>
+          <button
+            className="lab-help"
+            aria-expanded={help}
+            aria-controls="lab-guide"
+            onClick={() => setHelp(!help)}
+          >
+            <BookOpen size={16} />
+            What it does &amp; how it works
+            <ChevronDown size={15} />
+          </button>
+        )}
+        {!trial && (
+          <button className="icon" aria-label="Close" onClick={close}>
             <X size={18} />
           </button>
         )}
       </div>
+      {!trial && (
+        <section id="lab-guide" hidden={!help} aria-label="Test guide">
+          <article>
+            <svg viewBox="0 0 150 70" aria-hidden="true">
+              <path d="M6 60H144" stroke="#61758b" strokeDasharray="4 3" />
+              <g transform={`rotate(${-physical.pitch} 10 58)`}>
+                <rect x="10" y="51" width="86" height="7" rx="3" fill="currentColor" />
+                {[0, 1, 2, 3, 4, 5].map((i) => (
+                  <rect
+                    key={i}
+                    x={12 + i * 14}
+                    y="43"
+                    width="12"
+                    height="7"
+                    rx="2"
+                    fill="currentColor"
+                    opacity=".65"
+                  />
+                ))}
+              </g>
+              <text
+                x="122"
+                y="36"
+                textAnchor="middle"
+                fill="currentColor"
+                fontSize="14"
+                fontWeight="600"
+              >
+                {physical.pitch}°
+              </text>
+            </svg>
+            <h3>01 · Set the tilt</h3>
+            <p>
+              Set your real keyboard to {physical.pitch}° pitch, or change the pitch below to match
+              your keyboard. Tilt17 can’t detect the angle. Moving the 3D model only changes the
+              suggested values.
+            </p>
+          </article>
+          <article>
+            <svg viewBox="0 0 150 70" aria-hidden="true">
+              {[0, 1, 2, 3].map((i) => (
+                <g key={i}>
+                  <rect
+                    x={21 + i * 28}
+                    y="5"
+                    width="24"
+                    height="60"
+                    rx="5"
+                    fill="currentColor"
+                    opacity=".09"
+                  />
+                  <rect
+                    x={23 + i * 28}
+                    y={[23, 44, 8, 31][i]}
+                    width="20"
+                    height="7"
+                    rx="3"
+                    fill="currentColor"
+                  />
+                </g>
+              ))}
+              <path d="M12 48H138" stroke="#75ddc1" strokeWidth="2" />
+            </svg>
+            <h3>02 · Play the pattern</h3>
+            <p>
+              Confirm the angles and select <b>Start run</b>. Press each matching key as the bar
+              crosses the mint line. Tilt17 records hits, misses and how early or late you press.
+            </p>
+          </article>
+          <article>
+            <svg viewBox="0 0 150 70" aria-hidden="true">
+              <path d="M16 8V60H136" stroke="#61758b" fill="none" />
+              <path
+                d="M28 40L60 18L92 35L124 24"
+                stroke="currentColor"
+                strokeWidth="2"
+                fill="none"
+              />
+              {[40, 18, 35, 24].map((y, i) => (
+                <circle key={i} cx={28 + i * 32} cy={y} r="4" fill="currentColor" />
+              ))}
+            </svg>
+            <h3>03 · Compare results</h3>
+            <p>
+              Change the physical tilt, update the angles and choose <b>Reuse last pattern</b>.
+              After a few runs at each angle, close the Lab and open <b>Analytics</b> to compare
+              accuracy, timing error and consistency.
+            </p>
+          </article>
+        </section>
+      )}
       {trial ? (
         <Track trial={trial} finish={complete} stop={stop} />
       ) : (
@@ -305,6 +409,7 @@ export function Lab({ profile, close }: { profile: Profile; close: () => void })
               e.preventDefault()
               if (blocked || !confirmed) return
               ;(document.activeElement as HTMLElement)?.blur()
+              setHelp(false)
               start({ settings, physical, profile })
               notify('')
             }}
@@ -397,7 +502,10 @@ export function Lab({ profile, close }: { profile: Profile; close: () => void })
               </p>
             </div>
             <h3>Physical setup</h3>
-            <p>Enter your actual angles. The starting values come from the simulator.</p>
+            <p>
+              Adjust your real keyboard to match the angles below before starting. Changing the 3D
+              model alone won’t change your tilt.
+            </p>
             <div className="lab-fields angles">
               {(Object.keys(limits) as (keyof Angles)[]).map((k) => (
                 <label key={k}>
