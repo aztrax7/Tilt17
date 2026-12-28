@@ -34,12 +34,15 @@ import {
 } from 'lucide-react'
 import { Inspector } from './components/Inspector'
 import { Geometry } from './components/Geometry'
-import { experiment, pose, overlays, type Reference, type Layer } from './geometry/pose'
+import { pose, overlays, type Reference, type Layer } from './geometry/pose'
 import './geometry.css'
 import { Guide, type GuideName } from './components/Guide'
 import type { Display, Rig } from './components/Scene'
 import type { View, Projection, Tool } from './geometry/camera'
-import { keys } from './geometry/layout'
+import { layoutKeys } from './geometry/layout'
+import { SetupPanel } from './components/SetupPanel'
+import { dimensions, laneKeys, loadSetup, storageKey, type Setup } from './setup'
+import './setup.css'
 import logo from './tilt.svg'
 
 const Scene = lazy(() => import('./components/Scene'))
@@ -68,10 +71,25 @@ class Boundary extends Component<{ children: ReactNode }> {
 }
 
 export default function App() {
-  const [angles, update] = useState(experiment)
-  const model = useMemo(() => pose(angles), [angles])
+  const [start] = useState(loadSetup)
+  const [setup, setSetup] = useState(start.setup)
+  const [angles, update] = useState(start.angles)
+  const [saved, setSaved] = useState(false)
+  const [slot, setSlot] = useState<number | null>(null)
+  const [message, setMessage] = useState('')
+  const [pressed, setPressed] = useState<string[]>([])
+  const keys = useMemo(() => layoutKeys(setup.layout, setup.spacing), [setup.layout, setup.spacing])
+  const model = useMemo(() => pose(angles, dimensions(setup), setup.elevation), [angles, setup])
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify({ setup, angles }))
+      setSaved(true)
+    } catch {
+      setSaved(false)
+    }
+  }, [setup, angles])
   const [selected, select] = useState<Reference>('Rear')
-  const [panel, setPanel] = useState<'Geometry' | 'Camera'>('Geometry')
+  const [panel, setPanel] = useState<'Geometry' | 'Camera' | 'Setup'>('Geometry')
   const [layers, setLayers] = useState<Layer[]>([])
   const [openLayers, showLayers] = useState(false)
   const layerMenu = useRef<HTMLDivElement>(null)
@@ -98,6 +116,60 @@ export default function App() {
   })
   const compass = useRef<SVGSVGElement>(null)
   const rig = useRef<Rig>(null)
+  function arm(i: number | null) {
+    setSlot(i)
+    setMessage('')
+  }
+  function apply(s: Setup) {
+    arm(null)
+    setSetup(s)
+    setPressed([])
+  }
+  function choose(code: string) {
+    if (slot === null) return
+    if (code === 'Fn' || !keys.some((k) => k.code === code)) {
+      setMessage('Choose an available key on the model.')
+      return
+    }
+    const lanes = [...laneKeys(setup)]
+    const other = lanes.indexOf(code)
+    if (other >= 0) lanes[other] = lanes[slot]
+    lanes[slot] = code
+    apply({ ...setup, [setup.mode === '4K' ? 'four' : 'seven']: lanes })
+  }
+  useEffect(() => {
+    arm(null)
+  }, [panel, guide])
+  useEffect(() => {
+    if (guide || setup.mode === 'Off') return
+    const clear = () => setPressed([])
+    const down = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        ((e.ctrlKey || e.metaKey || e.altKey) && !['Control', 'Alt', 'Meta'].includes(e.key))
+      )
+        return
+      if (slot === null && !laneKeys(setup).includes(e.code)) return
+      e.preventDefault()
+      if (e.repeat) return
+      if (slot !== null) choose(e.code)
+      else if (setup.live) setPressed((old) => (old.includes(e.code) ? old : [...old, e.code]))
+    }
+    const up = (e: KeyboardEvent) =>
+      setPressed((old) => (old.includes(e.code) ? old.filter((k) => k !== e.code) : old))
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', clear)
+    document.addEventListener('visibilitychange', clear)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', clear)
+      document.removeEventListener('visibilitychange', clear)
+      clear()
+    }
+  }, [setup, slot, guide])
   function pick(v: View) {
     setView(v)
     rig.current?.pick(v)
@@ -109,6 +181,7 @@ export default function App() {
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
+      if (e.defaultPrevented || slot !== null || laneKeys(setup).includes(e.code)) return
       if (
         guide ||
         e.metaKey ||
@@ -160,7 +233,7 @@ export default function App() {
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
-  }, [guide, zoom, openLayers])
+  }, [guide, zoom, openLayers, setup, slot])
   return (
     <div className={expanded ? 'app expanded' : 'app'}>
       <header>
@@ -210,12 +283,14 @@ export default function App() {
           <div
             className="canvas"
             data-tool={tool}
+            data-binding={slot !== null}
             role="region"
             aria-label="Interactive keyboard model"
           >
             <Boundary>
               <Suspense fallback={<div className="notice">Building keyboard…</div>}>
                 <Scene
+                  interaction={{ setup, pressed, choose: slot === null ? undefined : choose }}
                   {...{ model, layers, selected }}
                   view={view}
                   rig={rig}
@@ -234,7 +309,7 @@ export default function App() {
               <Keyboard size={23} />
             </div>
             <div>
-              <h1>75% Keyboard</h1>
+              <h1>{setup.layout} Keyboard</h1>
               <p>
                 ANSI layout <span>·</span> {keys.length} keys
               </p>
@@ -326,13 +401,21 @@ export default function App() {
               <BoxSelect size={16} />
               Geometry
             </button>
+            <button aria-pressed={panel === 'Setup'} onClick={() => setPanel('Setup')}>
+              <Keyboard size={16} />
+              Setup
+            </button>
             <button aria-pressed={panel === 'Camera'} onClick={() => setPanel('Camera')}>
               <Camera size={16} />
               Camera
             </button>
           </div>
           <div className="panel-body" key={panel}>
-            {panel === 'Geometry' ? (
+            {panel === 'Setup' ? (
+              <SetupPanel
+                {...{ setup, apply, slot, arm, pressed, saved, message, angles, update }}
+              />
+            ) : panel === 'Geometry' ? (
               <Geometry {...{ model, update, selected, select }} />
             ) : (
               <Inspector

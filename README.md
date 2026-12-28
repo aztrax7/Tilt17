@@ -6,11 +6,21 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Tilt17 showing a procedural 75% keyboard in perspective](docs/simulator.png)
 
-## Phase 2 · Mathematical simulator
+## Phase 3 · Keyboard customization
 
-This version generates a compact ANSI keyboard with 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
+The default 75% ANSI model has 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
 
-The simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab and Analytics describe planned features. The model uses simulated angles and collects no input observations.
+On first use the simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab and Analytics describe planned features. The model uses simulated angles and collects no input observations.
+
+### Configure your keyboard
+
+Choose **Setup** for five ANSI models. The 60%, 65%, 75%, TKL and full-size layouts contain 61, 67, 81, 87 and 104 keys respectively. The model supports key spacing from 17 to 21 mm, case thickness from 11 to 26 mm, home-row cap height from 6 to 16 mm and elevation from 0 to 50 mm. The case initially adds 13 mm to the overall switch envelope in each direction. You can increase width or depth by up to another 40 mm. Changes to layout or spacing recalculate both minimums and refit the case. Change case, main key, modifier and accent colors independently.
+
+Select **4K** or **7K**. Click one lane, then press a physical key or click a keycap in the viewport. Selecting a key already assigned to another lane swaps them. A physical key code identifies the position on an ANSI keyboard. Fn and some operating-system shortcuts may be inaccessible. If a layout removes a bound key the affected mapping returns to its defaults. The assigned lanes take priority over simulator shortcuts. Mint indicates selected keys. Amber indicates held keys with live presses enabled. Switch to Off to restore all shortcuts.
+
+The current configuration saves automatically. Use **Saved setups** below Dimensions to store two independent snapshots with angle settings and key assignments. Load A or B to restore a snapshot. Reset keyboard settings restores the default hardware and bindings while retaining the current angles. Storage is local to the browser and origin. File-based storage behavior varies by browser and path. Session only indicates unavailable storage. No keystroke history is stored.
+
+![Full-size 7K setup with custom key colors](docs/setup.png)
 
 ## Run
 
@@ -49,7 +59,7 @@ npm.cmd run dev
 
 ## Geometry and rendering
 
-The world uses a right-handed basis. X increases to the player's right, Y increases upward and Z increases toward the player. The fixed desk origin coincides with the underside center at rest. A world unit represents a millimeter. The 16.25 by 6.5 key-unit envelope includes gaps, with another 6.5 mm around each edge. The case measures approximately 322.56 × 136.83 × 15 mm, excluding the keys.
+The world uses a right-handed basis. X increases to the player's right, Y increases upward and Z increases toward the player. The fixed desk origin coincides with the underside center at rest. A world unit represents a millimeter. On the default layout the 16.25 by 6.5 key-unit envelope includes gaps, with another 6.5 mm around each edge. The default case measures approximately 322.56 × 136.83 × 15 mm, excluding the keys.
 
 ### From the angles to a point on the desk
 
@@ -58,7 +68,7 @@ For column vectors, the rotation is **R = Ry(yaw) Rz(roll) Rx(pitch)**. Three.js
 1. For point **p**, subtract the front midpoint **f** = (0, 0, depth / 2), rotate around X and add **f** back. Every point on the front edge stays fixed during isolated pitch.
 2. Roll around the world Z axis and then yaw around the world Y axis, both through the desk origin.
 3. Transform the four corners of the rectangular underside. Add **max(0, −minimum corner Y)** to every height. A linear function on a rectangle reaches its minimum at a corner. This conservative envelope covers the rounded case, and its upward normal has positive Y throughout the control ranges. The clearance adjustment changes world positions while preserving orientation.
-4. Subtract the transformed front midpoint from the transformed rear midpoint. The Y component gives the rise. The length of the XZ components gives the projected centerline depth, which differs from the full desk-aligned bounding box.
+4. Add the user-selected elevation to all heights, then subtract the transformed front midpoint from the transformed rear midpoint. The Y component gives the rise. The length of the XZ components gives the projected centerline depth, which differs from the full desk-aligned bounding box.
 
 For pitch alone, the centerline forms a right triangle. At 17°, a depth of 136.825 mm gives **136.825 sin(17°) ≈ 40.00 mm** rise and **136.825 cos(17°) ≈ 130.85 mm** horizontal depth. These dimensions describe the virtual case. They carry no claim about performance.
 
@@ -74,6 +84,8 @@ Paths are relative to the repository root.
 
 | File | Where to make changes |
 | --- | --- |
+| [src/setup.ts](src/setup.ts) | Dimension limits, validation, storage and lane assignments |
+| [src/components/SetupPanel.tsx](src/components/SetupPanel.tsx) | Hardware controls, key mapping and saved setups |
 | [src/geometry/layout.ts](src/geometry/layout.ts) | Physical dimensions, spacing, row definitions, colors assigned by key type |
 | [src/geometry/solids.ts](src/geometry/solids.ts) | Section profiles, palette, vertices, triangle indices and texture coordinates |
 | [src/geometry/camera.ts](src/geometry/camera.ts) | Camera directions, framing and zoom limits |
@@ -88,7 +100,7 @@ Paths are relative to the repository root.
 | [src/App.tsx](src/App.tsx) | Navigation, tool state, scene integration and shortcuts |
 | [src/styles.css](src/styles.css) | Tailwind import, typography, responsive layouts and theme |
 
-A small first edit is to change the blue palette in `keycaps()` and inspect Esc, Enter and the arrows. For a geometry exercise, predict the new F–J distance for a different unit before changing the layout. Recheck the rim and dial clearance and update the tests only if the new dimensions are intentional.
+A small first edit is to change the blue accent in `src/setup.ts` and inspect Esc, Enter and the arrows. For a geometry exercise, predict the new F–J distance for a different unit before changing the layout. Recheck the rim and dial clearance and update the tests only if the new dimensions are intentional.
 
 ## Verification and packaging
 
@@ -107,19 +119,20 @@ To preview the production site, run `npm run preview`. For static deployment use
 
 The pose tests include isolated angles of 0°, 17°, 30°, 45° and 90°, independent matrix products and 36 combined configurations checked against the case and keycap vertices. The browser tests also cover numeric entry, slider synchronization, preset restoration, matrix values, point selection and overlay controls.
 
+The setup tests cover key counts, distinct physical codes, envelope clearance, overlapping keycaps at spacing limits, storage recovery, lane selection, simultaneous key presses, reloading a profile and mobile layout.
+
 ## Experimental plan and limitations
 
 A fair comparison will require manually confirming the actual physical configuration, keeping the keyboard, display, browser and cue pattern fixed, randomizing configuration order and repeating short voluntary trials with rest. Stop if uncomfortable. Practice, familiarity and fatigue can bias outcomes. Polling, input latency, display refresh, rendering delays and browser or operating system scheduling affect timing measurements.
 
 The proposed analysis compares signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
 
-The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. Settings reset on reload. WebGL 2 is required.
+The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. The camera resets on reload. WebGL 2 is required.
 
 ## Roadmap
 
-1. Add physical dimension and color controls, gameplay key highlighting and saved configurations.
-2. Build an original four-key timing test with explicit physical setup confirmation, input handling and interruption rules.
-3. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
+1. Build an original four-key timing test with explicit physical setup confirmation, input handling and interruption rules.
+2. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
 
 ## Credits
 

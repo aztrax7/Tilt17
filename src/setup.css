@@ -1,0 +1,150 @@
+.panel-tabs {
+  grid-template-columns: repeat(3, 1fr);
+  padding: 0 7px;
+}
+.panel-tabs button {
+  font-size: 12px;
+  gap: 5px;
+}
+@media (max-width: 1240px) and (min-width: 901px), (max-width: 400px) {
+  .panel-tabs svg {
+    display: none;
+  }
+}
+.setup {
+  font-size: 12.5px;
+  color: #cbd3de;
+}
+.setup section {
+  padding: var(--gap) var(--inset);
+}
+.setup section + section {
+  border-top: 1px solid var(--line);
+}
+.setup h2 {
+  font-weight: 600;
+  font-size: 15px;
+  color: white;
+}
+.setup .heading span,
+.setup p {
+  font-size: 11px;
+  color: #a0aec0;
+  line-height: 1.5;
+}
+.setup p {
+  margin-top: 10px;
+}
+.setup .line,
+.measure-control,
+.lanes,
+.swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 14px;
+  width: 100%;
+}
+.setup select,
+.setup button:not(.icon, .line),
+.setup input[type='number'] {
+  background: #1c212a;
+  border: 1px solid #343d49;
+  border-radius: 6px;
+  padding: 6px;
+  color: #cdd6e4;
+}
+.setup select {
+  min-width: 110px;
+}
+.setup .modes {
+  display: flex;
+  gap: 4px;
+}
+.setup .modes button {
+  width: 38px;
+}
+.setup button[aria-pressed='true']:not(.line) {
+  border-color: var(--accent);
+  color: #a4c9ff;
+  background: #1d304c;
+}
+.setup .lanes {
+  gap: 4px;
+}
+.setup .lanes button:not(.icon, .line) {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  color: #71ebcb;
+}
+.setup .lanes button.held:not(.icon, .line) {
+  background: #ffad42;
+  color: #12151b;
+}
+.swatches label {
+  text-align: center;
+  font-size: 11px;
+  flex: 1;
+}
+.swatches input {
+  display: block;
+  margin: 0 auto 5px;
+  width: 100%;
+  height: 32px;
+  cursor: pointer;
+  border-radius: 7px;
+  background: #282f3b;
+  padding: 2px;
+}
+.swatches input::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+.measure-control label {
+  width: 96px;
+  font-size: 12px;
+}
+.measure-control input[type='number'] {
+  width: 68px;
+  text-align: right;
+  color: #b2d1ff;
+  appearance: textfield;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.measure-control input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.measure-control input[type='range'] {
+  min-width: 24px;
+  width: 0;
+  margin-right: 6px;
+}
+.canvas[data-binding='true'] {
+  cursor: crosshair;
+}
+@media (max-width: 900px) {
+  .app:has(.setup) .viewport {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    background-color: #12151c;
+  }
+}
+.setup .line small {
+  font-size: 10px;
+  color: var(--accent);
+}
+.setup .line button {
+  min-width: 52px;
+}
+@media (max-height: 600px) {
+  .app:has(.setup) .viewport {
+    position: relative;
+  }
+}

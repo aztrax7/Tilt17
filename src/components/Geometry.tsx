@@ -5,13 +5,11 @@ import {
   flat,
   fixed,
   limits,
-  local,
   references,
   type Angles,
   type Pose,
   type Reference,
 } from '../geometry/pose'
-import { board } from '../geometry/layout'
 
 const names = { pitch: 'Pitch', yaw: 'Yaw', roll: 'Roll' }
 const axes = Object.keys(names) as (keyof Angles)[]
@@ -108,12 +106,13 @@ function Values({ numbers, precision = 2 }: { numbers: number[]; precision?: num
 }
 
 export function Geometry({ model, update, selected, select }: Props) {
-  const { angles, rotation, points, normal } = model
+  const { angles, rotation, points, normal, board, local } = model
   const rows = [
     ['Rear elevation', points.Rear.y],
     ['Front elevation', points.Front.y],
     ['Projected depth', model.projected],
     ['Clearance lift', model.lift],
+    ...(model.elevation ? [['Added elevation', model.elevation] as const] : []),
   ] as const
   return (
     <div className="geometry">

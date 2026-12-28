@@ -1,6 +1,6 @@
 import { Html, Line } from '@react-three/drei'
 import { Vector3 } from 'three'
-import { board } from '../geometry/layout'
+
 import { fixed, radians, references, type Pose, type Layer, type Reference } from '../geometry/pose'
 
 const blue = '#8dbdff',
@@ -61,8 +61,9 @@ function Dot({ point, color = blue }: { point: Vector3; color?: string }) {
 }
 
 function AngleArcs({ model }: { model: Pose }) {
-  const { angles, world, lateral, lift } = model
-  const { width: w, depth: d } = board
+  const { angles, world, lateral } = model
+  const lift = model.lift + model.elevation
+  const { width: w, depth: d } = model.board
   // Each arc lives in its own rotation plane. Pitch follows both subsequent
   // rotations. Roll follows yaw. Yaw is measured on the stationary desk.
   const pitchOrigin = new Vector3(-w / 2 - 9, 0, d / 2).applyMatrix4(lateral)
@@ -135,8 +136,8 @@ export function Overlays({
   selected: Reference
 }) {
   const { points, world, normal, footprint } = model
-  const { width: w, depth: d } = board
-  const start = world(new Vector3(0, 27, 0))
+  const { width: w, depth: d } = model.board
+  const start = world(new Vector3(0, model.board.height + 19, 0))
   const tip = start.clone().addScaledVector(normal, 54)
   const dimensions = [
     [world(new Vector3(-w / 2, 0, d / 2 + 12)), world(new Vector3(w / 2, 0, d / 2 + 12))],
@@ -173,9 +174,9 @@ export function Overlays({
           <Path points={[points['Front left'], points['Front right']]} color={gold} />
           <Dot point={points.Front} color={gold} />
           <Tag at={points.Front} offset={-20} text="Pitch pivot" color={gold} />
-          <Dot point={new Vector3(0, model.lift, 0)} color={gold} />
+          <Dot point={new Vector3(0, model.lift + model.elevation, 0)} color={gold} />
           <Tag
-            at={new Vector3(0, model.lift, 0)}
+            at={new Vector3(0, model.lift + model.elevation, 0)}
             offset={-22}
             text="Roll / yaw pivot"
             color={gold}

@@ -63,9 +63,9 @@ const guides = {
         player’s habit of raising the back of a keyboard by about 17°. That angle is the
         inspiration, not a recommendation.
       </p>
-      <h3>Phase 2 · Mathematical simulator</h3>
+      <h3>Phase 3 · Keyboard setup</h3>
       <p>
-        The simulator draws an 81-key layout from physical dimensions. One unit equals one
+        The simulator draws five ANSI layouts from physical dimensions. One unit equals one
         millimeter. X points to the right, Y points up and Z points toward the player.
       </p>
       <p>
@@ -74,7 +74,9 @@ const guides = {
         removes distance-based scaling.
       </p>
       <p>
-        The angle ranges describe the simulation. Use comfortable settings for your own keyboard.
+        Use Setup to customize the board. Select 4K or 7K, choose a lane and click a key on the
+        model. Mint marks assigned keys and amber shows live presses. The angle ranges describe the
+        simulation. Use comfortable settings for your own keyboard.
       </p>
       <details className="mt-4">
         <summary className="cursor-pointer text-blue-300">Third-party notices</summary>

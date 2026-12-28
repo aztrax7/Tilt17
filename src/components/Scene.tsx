@@ -15,7 +15,8 @@ import {
 import { Keyboard } from './Keyboard'
 import { Overlays } from './Overlays'
 import { experiment, pose, type Pose, type Layer, type Reference } from '../geometry/pose'
-import { board, unit } from '../geometry/layout'
+import { board } from '../geometry/layout'
+import type { KeyInteraction } from './Keyboard'
 import {
   angles,
   defaultTarget,
@@ -36,6 +37,7 @@ export type Rig = {
   nudge: (horizontal: number, vertical: number) => void
 }
 interface Props {
+  interaction: KeyInteraction
   model: Pose
   layers: Layer[]
   selected: Reference
@@ -57,9 +59,12 @@ function Cameras({ rig, projection, tool, onZoom, onOrbit, compass, view, model 
   const { size, gl, set, invalidate } = useThree()
   const perspective = projection === 'Perspective'
   const aspect = size.width / Math.max(1, size.height)
-  const { span, distance } = framing(aspect, model.angles.yaw)
+  const base = framing(aspect, model.angles.yaw)
+  const scale = Math.max(model.board.width / board.width, model.board.depth / board.depth, 0.84)
+  const span = base.span * scale,
+    distance = base.distance * scale
   const center = framingCenter.clone()
-  center.y += model.lift
+  center.y += model.lift + model.elevation
   const priorCenter = useRef(center)
   const state = useRef({
     dir: new Vector3(...angles[view]).normalize(),
@@ -212,7 +217,9 @@ function Contact({ model }: { model: Pose }) {
   useEffect(() => () => texture.dispose(), [texture])
   return (
     <mesh matrix={shadow} matrixAutoUpdate={false} renderOrder={2}>
-      <planeGeometry args={[409.6, 240]} />
+      <planeGeometry
+        args={[(409.6 * model.board.width) / board.width, (240 * model.board.depth) / board.depth]}
+      />
       <meshBasicMaterial
         transparent
         depthWrite={false}
@@ -223,7 +230,7 @@ function Contact({ model }: { model: Pose }) {
   )
 }
 
-function DeskGrid() {
+function DeskGrid({ unit }: { unit: number }) {
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={-0.12} renderOrder={1}>
       <planeGeometry args={[1800, 1800]} />
@@ -260,10 +267,10 @@ export default function Scene(props: Props) {
       <hemisphereLight args={['#f0f4ff', '#9aaccd', 1.46]} />
       <directionalLight position={[-220, 410, 120]} intensity={1.94} color="#fff8ee" />
       <directionalLight position={[130, 120, -220]} intensity={1.16} color="#d8e5ff" />
-      {props.display.grid && <DeskGrid />}
+      {props.display.grid && <DeskGrid unit={props.interaction.setup.spacing} />}
       {props.display.shadows && <Contact model={props.model} />}
       <group matrix={props.model.transform} matrixAutoUpdate={false}>
-        <Keyboard legends={props.display.legends} />
+        <Keyboard {...props.interaction} legends={props.display.legends} />
       </group>
       <Overlays model={props.model} layers={props.layers} selected={props.selected} />
     </Canvas>
