@@ -18,17 +18,21 @@ export const overlays = {
 export type Layer = keyof typeof overlays
 export const radians = MathUtils.degToRad
 export const degrees = MathUtils.radToDeg
-const halfWidth = board.width / 2
-const halfDepth = board.depth / 2
-export const local = {
-  Front: new Vector3(0, 0, halfDepth),
-  Rear: new Vector3(0, 0, -halfDepth),
-  Center: new Vector3(),
-  'Front left': new Vector3(-halfWidth, 0, halfDepth),
-  'Front right': new Vector3(halfWidth, 0, halfDepth),
-  'Rear right': new Vector3(halfWidth, 0, -halfDepth),
-  'Rear left': new Vector3(-halfWidth, 0, -halfDepth),
+function basePoints(boardSize: typeof board) {
+  const board = boardSize
+  const halfWidth = board.width / 2
+  const halfDepth = board.depth / 2
+  return {
+    Front: new Vector3(0, 0, halfDepth),
+    Rear: new Vector3(0, 0, -halfDepth),
+    Center: new Vector3(),
+    'Front left': new Vector3(-halfWidth, 0, halfDepth),
+    'Front right': new Vector3(halfWidth, 0, halfDepth),
+    'Rear right': new Vector3(halfWidth, 0, -halfDepth),
+    'Rear left': new Vector3(-halfWidth, 0, -halfDepth),
+  }
 }
+export const local = basePoints(board)
 export type Reference = keyof typeof local
 export const references = Object.keys(local) as Reference[]
 export const corners: Reference[] = ['Front left', 'Front right', 'Rear right', 'Rear left']
@@ -36,7 +40,8 @@ const up = new Vector3(0, 1, 0)
 
 // Column vectors, fixed world axes. The rightmost rotation acts first.
 // T(lift) Ry Rz T(front) Rx T(-front) applies pitch about the lower front edge.
-export function pose(angles: Angles) {
+export function pose(angles: Angles, size = board, elevation = 0) {
+  const local = basePoints(size)
   const { pitch, yaw, roll } = angles
   const x = radians(pitch),
     y = radians(yaw),
@@ -52,7 +57,7 @@ export function pose(angles: Angles) {
   // Its four corners bound every possible low point for the control ranges.
   const minimum = Math.min(...corners.map((name) => local[name].clone().applyMatrix4(transform).y))
   const lift = minimum < -1e-10 ? -minimum : 0
-  translation.y += lift
+  translation.y += lift + elevation
   transform.setPosition(translation)
   const world = (p: Vector3) => p.clone().applyMatrix4(transform)
   const points = Object.fromEntries(references.map((name) => [name, world(local[name])])) as Record<
@@ -62,6 +67,9 @@ export function pose(angles: Angles) {
   const delta = points.Rear.clone().sub(points.Front)
   return {
     angles,
+    board: size,
+    local,
+    elevation,
     transform,
     rotation,
     orientation,

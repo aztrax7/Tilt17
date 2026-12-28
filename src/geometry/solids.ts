@@ -1,10 +1,11 @@
 import { BufferGeometry, Color, Float32BufferAttribute } from 'three'
-import { board, keys, unit } from './layout'
+import { board as standard, layoutKeys } from './layout'
+import { initial, laneKeys } from '../setup'
 
 // Sweep concentric rounded rectangles from skirt to crown. Each profile
 // sample is [height, inset on each edge, corner radius, diffuse multiplier].
 type Section = [number, number, number, number]
-export const atlasSize = 10
+export const atlasSize = 11
 
 export class Loft {
   private positions: number[] = []
@@ -82,6 +83,12 @@ export class Loft {
       this.indices.push(center, a + ((i + 1) % count), a + i)
     }
   }
+  get vertices() {
+    return this.positions.length / 3
+  }
+  get triangles() {
+    return this.indices.length / 3
+  }
   finish() {
     const geometry = new BufferGeometry()
     geometry.setIndex(this.indices)
@@ -93,20 +100,26 @@ export class Loft {
   }
 }
 
-export function keycaps() {
+export function keycaps(s = initial) {
+  const keys = layoutKeys(s.layout, s.spacing),
+    unit = s.spacing,
+    board = s
+  const ranges: { code: string; start: number; end: number }[] = []
+  const ends: number[] = []
   const caps = new Loft()
-  const palette = { ivory: '#e7e9ec', slate: '#a4aebf', blue: '#477ff0' }
-  keys.forEach(({ label, units, x, z, tone, row }, i) => {
-    const top = board.height + [10.7, 10.1, 9.5, 9, 9.4, 9.8][row]
+  const lanes = laneKeys(s)
+  keys.forEach(({ label, units, x, z, tone, row, code, tall }, i) => {
+    const start = caps.vertices
+    const top = board.height + s.cap - 9 + [10.7, 10.1, 9.5, 9, 9.4, 9.8][row]
     const w = units * unit - 0.98
-    const d = unit - 0.98
+    const d = tall * unit - 0.98
     const base = board.height - 1
     caps.add(
       x,
       z,
       w,
       d,
-      palette[tone],
+      lanes.includes(code) ? '#42deb0' : s[tone],
       [
         [base, 0.2, 1.8, 0.19],
         [base + 1, 0, 2, 0.33],
@@ -119,6 +132,7 @@ export function keycaps() {
       ],
       i,
     )
+    if (lanes.includes(code)) ranges.push({ code, start, end: caps.vertices })
     if (label === 'F' || label === 'J') {
       caps.add(
         x,
@@ -134,11 +148,15 @@ export function keycaps() {
         3,
       )
     }
+    ends.push(caps.triangles)
   })
-  return caps.finish()
+  const mesh = caps.finish()
+  mesh.userData.ends = ends
+  mesh.userData.ranges = ranges
+  return mesh
 }
 
-export function chassis() {
+export function chassis(board = standard, shell = initial.shell) {
   const body = new Loft()
   const { width: w, depth: d, height: h } = board
   body.add(
@@ -146,7 +164,7 @@ export function chassis() {
     0,
     w,
     d,
-    '#606a7d',
+    shell,
     [
       [0, 3, 7, 0.55],
       [1, 1, 8, 0.75],
