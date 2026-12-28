@@ -3,28 +3,13 @@ import { X } from 'lucide-react'
 import credits from '../credits.txt?raw'
 
 const guides = {
-  'Performance Lab': (
-    <>
-      <p className="eyebrow">Planned for phase 4</p>
-      <h2>Performance Lab</h2>
-      <p>
-        A four-key timing test will compare a visual cue’s target time against the time a player
-        presses a key.
-      </p>
-      <p>
-        Each run will require you to confirm the physical setup. A camera view cannot measure the
-        angle of a real keyboard.
-      </p>
-      <p>Testing and recording are unavailable in this version.</p>
-    </>
-  ),
   Analytics: (
     <>
       <p className="eyebrow">Planned for phase 5</p>
       <h2>Analytics</h2>
       <p>
-        The comparison dashboard will use completed timing tests. No performance data has been
-        collected.
+        The comparison dashboard will use completed timing tests. See Performance Lab for your
+        latest result.
       </p>
       <p>
         Mean absolute error will describe how far inputs fall from their targets. Signed error will

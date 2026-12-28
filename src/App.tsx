@@ -1,3 +1,4 @@
+import { Lab } from './components/Lab'
 import {
   lazy,
   Suspense,
@@ -102,7 +103,7 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', close)
   }, [openLayers])
   const [menu, setMenu] = useState(false)
-  const [guide, setGuide] = useState<GuideName | null>(null)
+  const [guide, setGuide] = useState<GuideName | 'Performance Lab' | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [projection, setProjection] = useState<Projection>('Perspective')
   const [view, setView] = useState<View>('Orbit')
@@ -445,7 +446,11 @@ export default function App() {
           {projection} view
         </span>
       </footer>
-      {guide && <Guide name={guide} close={() => setGuide(null)} />}
+      {guide === 'Performance Lab' ? (
+        <Lab profile={{ angles, setup }} close={() => setGuide(null)} />
+      ) : (
+        guide && <Guide name={guide} close={() => setGuide(null)} />
+      )}
     </div>
   )
 }

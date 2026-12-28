@@ -6,11 +6,33 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Tilt17 showing a procedural 75% keyboard in perspective](docs/simulator.png)
 
-## Phase 3 · Keyboard customization
+## Phase 4 · Performance Lab
 
 The default 75% ANSI model has 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
 
-On first use the simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab and Analytics describe planned features. The model uses simulated angles and collects no input observations.
+On first use the simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab runs a reproducible four-key visual timing test. Analytics is planned for Phase 5.
+
+![Four-key test setup](docs/lab.png)
+
+### Run a matched experiment
+
+1. In Simulator → Setup, choose 4K and assign four keys. The default is D F J K. The lab uses those four assignments even if the simulator is later switched to 7K or Off. Reserved system shortcuts can interfere with the browser. Use ordinary keys.
+2. Open Performance Lab and pick Foundation (12 s, 90 BPM, 16 cues), Standard (20 s, 120 BPM, 36 cues) or Sprint (15 s, 140 BPM, 56 cues). Customize tempo from 60 to 150 BPM, duration from 5 to 45 seconds, count from four to the available slots and seed from 0 to 999999. Steady places slots on whole beats and Dense on half beats. The count is capped automatically when the grid shrinks.
+3. Confirm your actual physical pitch, yaw and roll before each run. The fields start with the simulated values. They can be edited independently. The stored record distinguishes the simulated profile from the self-reported angles.
+4. After the three-second lead-in, press the lane key as the bar center crosses the mint line. Release between cues. Escape or Stop run discards the attempt. A hidden tab, window blur or animation gap over 250 ms also ends the attempt without saving. Stop if uncomfortable.
+5. Review the latest result. Rest, then choose Reuse last pattern to compare another comfortable setup. Keep key assignments, hardware, viewing conditions and settings consistent. Counterbalance the order over repeated trials to reduce practice effects. One run cannot establish an optimal angle.
+
+### Timing and scoring
+
+Version 1 builds the schedule in advance from a seeded 32-bit linear congruential generator. The first target is at zero. A partial shuffle selects the other beat slots without replacement, and the generator assigns lanes without consecutive repeats. The same settings reproduce the same target times and lanes. Actual display and input timing varies.
+
+The browser samples performance.now() at keydown. Target and actual times use milliseconds relative to the first target. Frames derive note positions from the same time origin. Each cue accepts one matching press within ±90 ms, including the boundary. The minimum interval is 200 ms. Held keys and repeat events are ignored. A new wrong, duplicate or out-of-window press counts as an extra. An unclaimed target counts as a miss. The initial countdown accepts inputs only from 90 ms before the first target.
+
+- Accuracy is 100 × hits / (cue count + extras). Miss rate is 100 × misses / cue count.
+- Signed error equals actual minus expected. Negative values are early. Mean absolute error and median absolute error measure typical distance from the target.
+- Standard deviation uses the population of hit errors in that session. Root mean square error weights larger deviations more heavily. Timing metrics display a dash when there are no hits.
+
+Completed runs use independent localStorage keys beginning with `tilt17.run.v1.`. Each record includes start time, the simulated setup, physical angles, bindings, schedule, input timestamps, errors and extra inputs. Unbound keys are represented by a null lane. The lab shows the latest result. Earlier runs are stored for Phase 5. Clearing browser data removes local history. If saving fails, the result is available only in the open lab. The app sends no timing data to GitHub.
 
 ### Configure your keyboard
 
@@ -18,7 +40,7 @@ Choose **Setup** for five ANSI models. The 60%, 65%, 75%, TKL and full-size layo
 
 Select **4K** or **7K**. Click one lane, then press a physical key or click a keycap in the viewport. Selecting a key already assigned to another lane swaps them. A physical key code identifies the position on an ANSI keyboard. Fn and some operating-system shortcuts may be inaccessible. If a layout removes a bound key the affected mapping returns to its defaults. The assigned lanes take priority over simulator shortcuts. Mint indicates selected keys. Amber indicates held keys with live presses enabled. Switch to Off to restore all shortcuts.
 
-The current configuration saves automatically. Use **Saved setups** below Dimensions to store two independent snapshots with angle settings and key assignments. Load A or B to restore a snapshot. Reset keyboard settings restores the default hardware and bindings while retaining the current angles. Storage is local to the browser and origin. File-based storage behavior varies by browser and path. Session only indicates unavailable storage. No keystroke history is stored.
+The current configuration saves automatically. Use **Saved setups** below Dimensions to store two independent snapshots with angle settings and key assignments. Load A or B to restore a snapshot. Reset keyboard settings restores the default hardware and bindings while retaining the current angles. Storage is local to the browser and origin. File-based storage behavior varies by browser and path. Session only indicates unavailable storage. Simulator key highlights are transient.
 
 ![Full-size 7K setup with custom key colors](docs/setup.png)
 
@@ -84,6 +106,9 @@ Paths are relative to the repository root.
 
 | File | Where to make changes |
 | --- | --- |
+| [src/timing.ts](src/timing.ts) | Reproducible pattern generation, scoring, statistics and session storage |
+| [src/components/Lab.tsx](src/components/Lab.tsx) | Test setup, visual timing loop, input handling and result view |
+| [src/lab.css](src/lab.css) | Responsive track, form and results |
 | [src/setup.ts](src/setup.ts) | Dimension limits, validation, storage and lane assignments |
 | [src/components/SetupPanel.tsx](src/components/SetupPanel.tsx) | Hardware controls, key mapping and saved setups |
 | [src/geometry/layout.ts](src/geometry/layout.ts) | Physical dimensions, spacing, row definitions, colors assigned by key type |
@@ -121,18 +146,19 @@ The pose tests include isolated angles of 0°, 17°, 30°, 45° and 90°, indepe
 
 The setup tests cover key counts, distinct physical codes, envelope clearance, overlapping keycaps at spacing limits, storage recovery, lane selection, simultaneous key presses, reloading a profile and mobile layout.
 
+Timing tests exercise reproducibility, invalid counts, window boundaries, duplicate presses, missed cues, interruption and known statistical results. Browser tests use isolated temporary profiles for automation. Their synthetic inputs are excluded from personal data.
+
 ## Experimental plan and limitations
 
 A fair comparison will require manually confirming the actual physical configuration, keeping the keyboard, display, browser and cue pattern fixed, randomizing configuration order and repeating short voluntary trials with rest. Stop if uncomfortable. Practice, familiarity and fatigue can bias outcomes. Polling, input latency, display refresh, rendering delays and browser or operating system scheduling affect timing measurements.
 
-The proposed analysis compares signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
+The planned comparison dashboard will compare signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
 
 The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. The camera resets on reload. WebGL 2 is required.
 
 ## Roadmap
 
-1. Build an original four-key timing test with explicit physical setup confirmation, input handling and interruption rules.
-2. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
+1. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
 
 ## Credits
 
