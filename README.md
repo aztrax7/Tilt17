@@ -6,7 +6,21 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Tilt17 showing a procedural 75% keyboard in perspective](docs/simulator.png)
 
-## Phase 5 · Analytics
+## Tilt17 1.0 · MVP
+
+### Audio Offset
+
+![Audio Offset test setup](docs/offset.png)
+
+Choose **Audio Offset**, set a comfortable volume, and start. Press Space or tap the pad once per click. The first four clicks are practice, followed by 20 measured beats at 120 BPM. Repeat three times with the same input and sound output. If results disagree, check the setup before changing any game settings.
+
+A positive result means the input reached the browser after the estimated click. A negative result means it arrived before the click. Zero means alignment to the nearest millisecond. A +25 ms result does not imply a particular game's offset should be set to +25 ms. Each game defines its own correction direction.
+
+Web Audio schedules a generated 40 ms click buffer at 500 ms intervals. The test maps event timestamps to the estimated output timeline with `getOutputTimestamp()`. It accepts the first tap within ±200 ms of each measured beat. Repeated keydown events are ignored. The result is the median signed error. Spread is the median absolute deviation. Values are rounded to milliseconds for display. The test withholds estimates with fewer than 16 matches, over three extra presses, spread over 35 ms, a median shift over 45 ms between the first and last eight taps, or over three errors more than 80 ms from the median. These are practical screening rules, not validated uncertainty bounds.
+
+This is a personal synchronization estimate. Human anticipation, input delay, device buffering and browser clock accuracy affect it. No microphone or acoustic loopback is used. The test cannot measure absolute device latency or audio versus video sync. Results stay in the open dialog, separate from visual trials. A browser with Web Audio output timestamps is required.
+
+### Simulator and analytics
 
 The default 75% ANSI model has 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
 
@@ -173,9 +187,9 @@ The comparison dashboard shows signed and absolute timing errors alongside misse
 
 The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. The camera resets on reload. WebGL 2 is required.
 
-## Roadmap
+## Release checks
 
-Phase 6 covers accessibility, performance, final verification and deployment preparation.
+Use the standalone file for offline sessions or serve the production build at the site root. Keep the same file location and browser profile for visual test history. Export data before changing origins. Test real headphones and speakers separately. Automated synthetic taps verify scheduling and arithmetic, while actual sound output depends on the device.
 
 ## Credits
 

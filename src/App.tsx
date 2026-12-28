@@ -1,3 +1,4 @@
+import { Offset } from './components/Offset'
 import { Lab } from './components/Lab'
 import {
   lazy,
@@ -12,6 +13,7 @@ import {
 import {
   Box,
   Activity,
+  Headphones,
   ChartNoAxesCombined,
   BookOpen,
   Info,
@@ -53,6 +55,7 @@ const Scene = lazy(() => import('./components/Scene'))
 const navigation = [
   ['Simulator', Box],
   ['Performance Lab', Activity],
+  ['Audio Offset', Headphones],
   ['Analytics', ChartNoAxesCombined],
   ['Methodology', BookOpen],
   ['About', Info],
@@ -106,7 +109,9 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', close)
   }, [openLayers])
   const [menu, setMenu] = useState(false)
-  const [guide, setGuide] = useState<GuideName | 'Analytics' | 'Performance Lab' | null>(null)
+  const [guide, setGuide] = useState<
+    GuideName | 'Audio Offset' | 'Analytics' | 'Performance Lab' | null
+  >(null)
   const [expanded, setExpanded] = useState(false)
   const [projection, setProjection] = useState<Projection>('Perspective')
   const [view, setView] = useState<View>('Orbit')
@@ -449,7 +454,9 @@ export default function App() {
           {projection} view
         </span>
       </footer>
-      {guide === 'Analytics' ? (
+      {guide === 'Audio Offset' ? (
+        <Offset close={() => setGuide(null)} />
+      ) : guide === 'Analytics' ? (
         <Suspense fallback={<div className="notice">Loading analytics…</div>}>
           <Analytics close={() => setGuide(null)} lab={() => setGuide('Performance Lab')} />
         </Suspense>
