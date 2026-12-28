@@ -159,35 +159,59 @@ export function saveRun(session: Session) {
     return false
   }
 }
-export function lastRun(): Session | null {
-  let latest: Session | null = null
+export function readHistory() {
+  const runs: Session[] = []
+  let skipped = 0
   try {
     for (const key of Object.keys(localStorage).filter((k) => k.startsWith(prefix))) {
       try {
-        const s = JSON.parse(localStorage.getItem(key) ?? 'null')
-        if (
-          s?.version === 1 &&
+        const s: Session = JSON.parse(localStorage.getItem(key) ?? 'null')
+        const { pitch, yaw, roll } = s.physical
+        const schedule = pattern(s.settings)
+        const valid =
+          s.version === 1 &&
+          s.windowMs === tolerance &&
+          typeof s.timestamp === 'string' &&
           Number.isFinite(Date.parse(s.timestamp)) &&
-          s.settings &&
+          typeof s.profile.setup.layout === 'string' &&
           ['Steady', 'Dense'].includes(s.settings.difficulty) &&
-          s.physical &&
-          [s.physical.pitch, s.physical.yaw, s.physical.roll].every(Number.isFinite) &&
+          [pitch, yaw, roll, s.windowMs].every(Number.isFinite) &&
           Array.isArray(s.bindings) &&
           s.bindings.length === 4 &&
-          s.bindings.every((k: unknown) => typeof k === 'string') &&
+          s.bindings.every((k) => typeof k === 'string') &&
           Array.isArray(s.cues) &&
-          s.cues.length === pattern(s.settings).length &&
-          s.cues.every((c: Cue) => c && (c.error === null || Number.isFinite(c.error))) &&
+          s.cues.length === schedule.length &&
+          s.cues.every(
+            (c, i) =>
+              c.lane === schedule[i].lane &&
+              Math.abs(c.expected - schedule[i].expected) < 1e-6 &&
+              (c.actual === null
+                ? c.error === null && c.absolute === null
+                : Number.isFinite(c.actual) &&
+                  Number.isFinite(c.error) &&
+                  c.absolute === Math.abs(c.error!) &&
+                  Math.abs(c.actual - c.expected - c.error!) < 1e-6 &&
+                  c.absolute <= s.windowMs),
+          ) &&
           Array.isArray(s.extras) &&
-          (!latest || s.timestamp > latest.timestamp)
-        )
-          latest = s
+          s.extras.every(
+            (e) =>
+              Number.isFinite(e.actual) &&
+              typeof e.reason === 'string' &&
+              (e.lane === null || Number.isInteger(e.lane)),
+          )
+        if (valid) runs.push(s)
+        else skipped++
       } catch {
-        continue
+        skipped++
       }
     }
   } catch {
-    return null
+    return { runs, skipped, unavailable: true }
   }
-  return latest
+  runs.sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+  return { runs, skipped, unavailable: false }
+}
+export function lastRun(): Session | null {
+  return readHistory().runs[0] ?? null
 }
