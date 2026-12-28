@@ -27,7 +27,7 @@ export function Offset({ close }: { close: () => void }) {
   const cancel = useRef<null | (() => void)>(null)
   const [running, run] = useState(false),
     [message, say] = useState(''),
-    [count, setCount] = useState(0)
+    [live, setLive] = useState({ total: 0, matched: 0 })
   const [result, show] = useState<ReturnType<Taps['result']> | null>(null)
   const record = useRef<((time: number) => void) | null>(null)
   const pad = useRef<HTMLButtonElement>(null)
@@ -45,7 +45,7 @@ export function Offset({ close }: { close: () => void }) {
     run(true)
     ;(document.activeElement as HTMLElement)?.blur()
     say('Starting audio…')
-    setCount(0)
+    setLive({ total: 0, matched: 0 })
     let ctx: AudioContext | undefined,
       timer = 0,
       first = Infinity,
@@ -84,7 +84,7 @@ export function Offset({ close }: { close: () => void }) {
       const elapsed = clock(time)
       if (elapsed === null || !Number.isFinite(elapsed)) return
       taps.tap(elapsed)
-      setCount(taps.errors.size)
+      setLive({ total: taps.total, matched: taps.errors.size })
     }
     function key(e: KeyboardEvent) {
       if (e.code !== 'Space' || e.altKey || e.ctrlKey || e.metaKey) return
@@ -222,13 +222,14 @@ export function Offset({ close }: { close: () => void }) {
           )}
           {(running || result) && (
             <div className="beat-stats">
+              <span>Total taps · {result?.total ?? live.total}</span>
               <span>
-                {result?.count ?? count} / {beats} matched
+                {result?.count ?? live.matched} / {beats} matched
               </span>
               {result && (
                 <>
                   <span>{beats - result.count} missed</span>
-                  <span>{result.extras} extra</span>
+                  <span>{result.extras} unmatched</span>
                   <span>Spread {result.mad === null ? '—' : result.mad + ' ms'}</span>
                 </>
               )}
@@ -266,7 +267,10 @@ export function Offset({ close }: { close: () => void }) {
           <p>
             <b>− Early</b> · Your input arrived before the beat.
           </p>
-          <p>Spread shows typical variation around your median. Lower means steadier taps.</p>
+          <p>
+            Every tap after practice counts. Only the first tap within ±200 ms of each beat affects
+            your offset and spread. Lower spread means steadier taps.
+          </p>
           <p>
             This estimates personal timing against browser audio. It can’t identify hardware delay
             or tell whether game notes are out of sync. Games use different offset signs.

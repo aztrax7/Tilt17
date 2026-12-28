@@ -29,7 +29,10 @@ for (const shift of [40, -40])
                   ?.dispatchEvent(
                     new PointerEvent('pointerdown', { isPrimary: true, button: 0, bubbles: true }),
                   )
-              else window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+              else {
+                for (let k = 0; k < 2; k++)
+                  window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+              }
             }
           }, 5)
         }
@@ -46,6 +49,8 @@ for (const shift of [40, -40])
     await expect(page.getByText('Median tap offset')).toBeVisible({ timeout: 18000 })
     await expect(page.getByText('20 / 20 matched')).toBeVisible()
     await expect(page.getByText(shift > 0 ? /Late · The click/ : /Early · Your tap/)).toBeVisible()
+    await expect(page.getByText(`Total taps · ${shift > 0 ? 40 : 20}`)).toBeVisible()
+    await expect(page.getByText(`${shift > 0 ? 20 : 0} unmatched`)).toBeVisible()
     const value = Number((await page.locator('.beat-card strong').innerText()).split(' ')[0])
     expect(value).toBeGreaterThan(shift - 10)
     expect(value).toBeLessThan(shift + 25)

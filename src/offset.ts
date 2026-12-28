@@ -21,6 +21,9 @@ function median(values: number[]) {
 export class Taps {
   errors = new Map<number, number>()
   extras = 0
+  get total() {
+    return this.errors.size + this.extras
+  }
   tap(elapsed: number) {
     const i = Math.round(elapsed / period) - warmup
     if (!Number.isFinite(elapsed) || i < 0 || i >= beats) return
@@ -40,13 +43,12 @@ export class Taps {
     const reason =
       count < 16
         ? 'Too few matched taps. Tap once per click, starting with the first click.'
-        : this.extras > 3
-          ? 'Too many extra presses. Use one key and release it between clicks.'
-          : mad > 35 || drift > 45 || values.filter((x) => Math.abs(x - center) > 80).length > 3
-            ? 'Your timing varied too much. Settle into the beat and try again.'
-            : ''
+        : mad > 35 || drift > 45 || values.filter((x) => Math.abs(x - center) > 80).length > 3
+          ? 'Your timing varied too much. Settle into the beat and try again.'
+          : ''
     return {
       count,
+      total: this.total,
       extras: this.extras,
       mad: count ? Math.round(mad) : null,
       offset: reason ? null : Math.sign(center) * Math.round(Math.abs(center)),
