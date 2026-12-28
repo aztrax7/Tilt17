@@ -3,20 +3,6 @@ import { X } from 'lucide-react'
 import credits from '../credits.txt?raw'
 
 const guides = {
-  Analytics: (
-    <>
-      <p className="eyebrow">Planned for phase 5</p>
-      <h2>Analytics</h2>
-      <p>
-        The comparison dashboard will use completed timing tests. See Performance Lab for your
-        latest result.
-      </p>
-      <p>
-        Mean absolute error will describe how far inputs fall from their targets. Signed error will
-        distinguish early inputs from late ones. Both need sample sizes and miss rates for context.
-      </p>
-    </>
-  ),
   Methodology: (
     <>
       <h2>How to compare setups</h2>
@@ -48,7 +34,7 @@ const guides = {
         player’s habit of raising the back of a keyboard by about 17°. That angle is the
         inspiration, not a recommendation.
       </p>
-      <h3>Phase 3 · Keyboard setup</h3>
+      <h3>Keyboard setup</h3>
       <p>
         The simulator draws five ANSI layouts from physical dimensions. One unit equals one
         millimeter. X points to the right, Y points up and Z points toward the player.

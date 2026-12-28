@@ -46,6 +46,9 @@ import { dimensions, laneKeys, loadSetup, storageKey, type Setup } from './setup
 import './setup.css'
 import logo from './tilt.svg'
 
+const Analytics = lazy(() =>
+  import('./components/Analytics').then((module) => ({ default: module.Analytics })),
+)
 const Scene = lazy(() => import('./components/Scene'))
 const navigation = [
   ['Simulator', Box],
@@ -103,7 +106,7 @@ export default function App() {
     return () => document.removeEventListener('pointerdown', close)
   }, [openLayers])
   const [menu, setMenu] = useState(false)
-  const [guide, setGuide] = useState<GuideName | 'Performance Lab' | null>(null)
+  const [guide, setGuide] = useState<GuideName | 'Analytics' | 'Performance Lab' | null>(null)
   const [expanded, setExpanded] = useState(false)
   const [projection, setProjection] = useState<Projection>('Perspective')
   const [view, setView] = useState<View>('Orbit')
@@ -446,7 +449,11 @@ export default function App() {
           {projection} view
         </span>
       </footer>
-      {guide === 'Performance Lab' ? (
+      {guide === 'Analytics' ? (
+        <Suspense fallback={<div className="notice">Loading analytics…</div>}>
+          <Analytics close={() => setGuide(null)} lab={() => setGuide('Performance Lab')} />
+        </Suspense>
+      ) : guide === 'Performance Lab' ? (
         <Lab profile={{ angles, setup }} close={() => setGuide(null)} />
       ) : (
         guide && <Guide name={guide} close={() => setGuide(null)} />

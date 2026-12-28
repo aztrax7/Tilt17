@@ -6,11 +6,26 @@ Tilt17 starts with one rhythm-game player's habit of raising the back of a keybo
 
 ![Tilt17 showing a procedural 75% keyboard in perspective](docs/simulator.png)
 
-## Phase 4 · Performance Lab
+## Phase 5 · Analytics
 
 The default 75% ANSI model has 81 keycaps, a rotary dial and an aluminum-style case. It provides six camera views, perspective and orthographic projections, orbit, pan, 50–200% zoom, and independent controls for the desk grid, legends, contact shadow and axis indicator. It runs entirely in the browser with bundled fonts and procedural graphics.
 
-On first use the simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab runs a reproducible four-key visual timing test. Analytics is planned for Phase 5.
+On first use the simulator opens at the **17° Experiment** preset. The Geometry tab controls pitch, yaw and roll. The Camera tab controls the view independently. Performance Lab runs a reproducible four-key visual timing test. Analytics reads completed runs stored in this browser.
+
+### Review and compare results
+
+![Analytics dashboard with synthetic test data](docs/analytics.png)
+
+The screenshot uses synthetic test data. Your dashboard starts empty until you complete a run.
+
+Open **Analytics** in the same browser and at the same file location or site where you completed the runs. The dashboard reads the saved records when it opens. An empty history links directly to Performance Lab. If storage is inaccessible or records fail validation, the dashboard reports it and preserves the original records.
+
+- **Overview** plots results against the physical pitch entered before each run. Choose mean absolute error, accuracy or standard deviation. Pooled points combine all matching cues at each pitch. Each run shows one point per session. Identical points can overlap. The distribution groups signed hit errors by nearest 10 ms with midpoint ties toward positive infinity. Misses and extra inputs remain in the summary.
+- **Compare** selects two individual sessions and lists their reported angles, settings, key bindings, accuracy and error metrics. Run numbers follow the current filtered list, newest first.
+- **History** includes all matching runs. Filter by pitch, yaw, roll, layout, difficulty, bindings, exact pattern settings and inclusive local dates. Four-key visual timing is the only current test type.
+- **Export** applies to all filtered runs. Summary CSV contains a row per session, Raw CSV a row per cue or extra press. CSV lanes are numbered 1–4. Complete JSON preserves the original zero-based lane indices, per-run summaries and pooled results. All times relative to the first target are in milliseconds. Exported timestamps use UTC.
+
+The pitch summary identifies a lowest observed mean absolute error only for matching test parameters, key bindings, layout, yaw and roll across at least two pitches with hits. Ties at one decimal place have no winner. Hit-only error can look deceptively good when there are many misses. Inspect accuracy, counts, extras and misses together. The charts require two hits for a consistency estimate. The software cannot verify hardware, fatigue or experimental controls. Repeat trials before drawing conclusions.
 
 ![Four-key test setup](docs/lab.png)
 
@@ -32,7 +47,7 @@ The browser samples performance.now() at keydown. Target and actual times use mi
 - Signed error equals actual minus expected. Negative values are early. Mean absolute error and median absolute error measure typical distance from the target.
 - Standard deviation uses the population of hit errors in that session. Root mean square error weights larger deviations more heavily. Timing metrics display a dash when there are no hits.
 
-Completed runs use independent localStorage keys beginning with `tilt17.run.v1.`. Each record includes start time, the simulated setup, physical angles, bindings, schedule, input timestamps, errors and extra inputs. Unbound keys are represented by a null lane. The lab shows the latest result. Earlier runs are stored for Phase 5. Clearing browser data removes local history. If saving fails, the result is available only in the open lab. The app sends no timing data to GitHub.
+Completed runs use independent localStorage keys beginning with `tilt17.run.v1.`. Each record includes start time, the simulated setup, physical angles, bindings, schedule, input timestamps, errors and extra inputs. Unbound keys are represented by a null lane. The lab shows the latest result. Analytics reads the complete history. Clearing browser data removes local history. If saving fails, the result is available only in the open lab. The app sends no timing data to GitHub.
 
 ### Configure your keyboard
 
@@ -106,6 +121,8 @@ Paths are relative to the repository root.
 
 | File | Where to make changes |
 | --- | --- |
+| [src/analytics.ts](src/analytics.ts) | Aggregation, comparisons, filters and file formats |
+| [src/components/Analytics.tsx](src/components/Analytics.tsx) | Dashboard, charts, history and downloads |
 | [src/timing.ts](src/timing.ts) | Reproducible pattern generation, scoring, statistics and session storage |
 | [src/components/Lab.tsx](src/components/Lab.tsx) | Test setup, visual timing loop, input handling and result view |
 | [src/lab.css](src/lab.css) | Responsive track, form and results |
@@ -152,14 +169,14 @@ Timing tests exercise reproducibility, invalid counts, window boundaries, duplic
 
 A fair comparison will require manually confirming the actual physical configuration, keeping the keyboard, display, browser and cue pattern fixed, randomizing configuration order and repeating short voluntary trials with rest. Stop if uncomfortable. Practice, familiarity and fatigue can bias outcomes. Polling, input latency, display refresh, rendering delays and browser or operating system scheduling affect timing measurements.
 
-The planned comparison dashboard will compare signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
+The comparison dashboard shows signed and absolute timing errors alongside misses and sample sizes. A pattern for one player cannot establish causality or generalize to other players. Tilt17 is exploratory and provides no clinical assessment.
 
 The model approximates a compact keyboard. It uses the nominal rectangular case envelope for measurements, so the rounded bevel may sit slightly above its mathematical contact point. The simulator describes a rigid pose and does not calculate physical support or stability. Multiple labels can overlap at some viewing angles. Toggle individual overlays for clarity. The camera is constrained to the upper hemisphere. The camera resets on reload. WebGL 2 is required.
 
 ## Roadmap
 
-1. Analyze completed sessions locally, expose uncertainty and sample sizes, and support exports. Use genuine data only.
+Phase 6 covers accessibility, performance, final verification and deployment preparation.
 
 ## Credits
 
-The student supplied the concept, personal motivation, research question and development brief. OpenAI Codex generated the simulator code and documentation and wrote and ran the tests. The project uses React, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Lucide and Inter. See [third-party notices](src/credits.txt).
+The student supplied the concept, personal motivation, research question and development brief. OpenAI Codex generated the simulator code and documentation and wrote and ran the tests. The project uses React, TypeScript, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, Recharts, Lucide and Inter. See [third-party notices](src/credits.txt).
